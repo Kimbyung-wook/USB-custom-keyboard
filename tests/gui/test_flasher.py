@@ -516,3 +516,63 @@ def test_flash_dialog_lists_every_board(qapp, tmp_path, name):
         [b.name for b in boards.BOARDS]
     assert dlg.board_combo.currentData() == name
     dlg.close()
+
+
+# ---- the same checks on the CH573 board (SAYO_2B3): our HID bootloader too
+
+B3_ID = "MKFW1:SAYO_2B3:CH573:1.7.0"
+
+
+def make_b3_dialog(tmp_path, dev, fid=B3_ID):
+    return make_hid_dialog(tmp_path, dev, keyboard=boards.find("SAYO_2B3").layout,
+                           path=make_bin(tmp_path / "b3.bin", 3000, fid=fid))
+
+
+def b3_bootloader(**kw):
+    from gui.core import hidboot
+    return hidboot.MockBootloader(board="SAYO_2B3", app_addr=0x3000, app_max=446464, **kw)
+
+
+@pytest.mark.parametrize("fid, warning", [
+    (None, "식별 정보가 없는"),
+    ("MKFW1:NEW_2B6:CH573:1.7.0", "다른 키보드(NEW_2B6)용"),
+    ("MKFW1:BT_2X3:CH573:1.7.0", None),                 # its earlier name: the same board
+])
+def test_dialog_ch573_wrong_file_needs_forced_consent(qapp, tmp_path, fid, warning):
+    dev = b3_bootloader()
+    dlg = make_b3_dialog(tmp_path, dev, fid=fid)
+    assert dlg.spec.name == "SAYO_2B3" and dlg.spec.hidboot and dlg.spec.chip_name == "CH573"
+    image = (tmp_path / "b3.bin").read_bytes()
+    if warning is None:
+        dlg.confirm_force = lambda text: pytest.fail("asked to force a matching file")
+        assert "✔" in dlg.size_label.text() and dlg.start() and dlg.succeeded
+        assert bytes(dev.flash[:len(image)]) == image
+        return
+    assert warning in dlg.size_label.text() and "강제 동의" in dlg.size_label.text()
+    assert "#c62828" in dlg.size_label.styleSheet()                  # red, like CH32V203
+    asked = []
+    dlg.confirm_force = lambda text: asked.append(text) or False   # [취소]
+    assert not dlg.start() and asked and warning in asked[0]
+    assert not dev.erased and dev.writes == 0                      # nothing touched
+
+    dlg.confirm_force = lambda text: True                          # [강제 장입]
+    assert dlg.start() and dlg.succeeded and dev.ran
+    assert bytes(dev.flash[:len(image)]) == image
+
+
+def test_dialog_ch573_right_file_asks_no_force(qapp, tmp_path):
+    dev = b3_bootloader()
+    dlg = make_b3_dialog(tmp_path, dev)
+    assert "✔" in dlg.size_label.text() and "446464" in dlg.size_label.text()
+    dlg.confirm_force = lambda text: pytest.fail("asked to force a matching file")
+    assert dlg.start() and dlg.succeeded and dev.ran
+
+
+def test_dialog_ch573_other_chip_refused_without_force(qapp, tmp_path):
+    """A CH32V203 .bin on the CH573 board: refused outright, no forcing offered."""
+    dev = b3_bootloader()
+    dlg = make_b3_dialog(tmp_path, dev, fid=NINE_ID)
+    assert "✖" in dlg.size_label.text() and "CH32V203용 펌웨어" in dlg.size_label.text()
+    assert dlg.hex is None and not dlg.start_btn.isEnabled()
+    dlg.confirm_force = lambda text: pytest.fail("offered to force another chip's file")
+    assert not dlg.start() and not dev.erased and dev.writes == 0

@@ -53,7 +53,7 @@
 - 빌드: `firmware/dongle_ch582`에서 `mingw32-make` → `build/dongle.bin`. SDK `MK_CH58X_SDK`(CH583 EVT). 크기: 플래시 169,424 B, 정적 RAM 약 13 KB
 - PC 시험: core 논리 93개, `uv run pytest`에 포함(`tests/gui/test_dongle_host.py`)
 - 클록: 60 MHz PLL. 32 kHz 크리스털이 있으면(100 ms에 2,900~3,700 클록) 크리스털, 없으면 내부 LSI + 120초마다 보정
-- 저장: Data-Flash 연결 장치 기록 0x7000(탐색 캐시), 재꽂기 횟수 0x7800, BLE 짝 정보 0x7E00~
+- 저장: Data-Flash 연결 장치 기록 0x7000(탐색 캐시), 재꽂기 횟수 0x7800, BLE 짝 정보 0x7E00~(256 B 1블록, `src/main.c` `SNVAddr`·`SNVBlock`·`SNVNum`)
 
 | 상태 | 들어가는 조건 |
 |---|---|

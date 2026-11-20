@@ -130,6 +130,8 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
      - 낮음 주황, 위험 빨강. 마우스를 올리면 mV와 칩 VDD
 - 연결 방식(HID 경로 등)은 마우스를 올리면 보임
 - 보드 목록: 연결 안 됨이면 목록에서 보드를 골라 해당 배치로 화면을 바꿈. 장치를 인식하면 그 보드에 맞게 자동 전환하고 목록은 잠김
+  - 항목 툴팁 = 보드 설명. LED 뜻이 있는 보드(`boards.py` `leds`, 지금 SAYO_2B3)는 "L8: …"처럼 LED마다 한 줄 덧붙임. 연결 막대 툴팁에도 같은 LED 뜻
+  - 작업을 멈춘 보드(설명 끝 " (보류: 복구 불가)", `BoardSpec.on_hold`, 지금 JUZH_3B4)는 목록 이름이 `JUZH_3B4 (보류)`, 툴팁과 JieLi 업데이트 창 제목에 "보류: 복구 불가". 목록에는 그대로 둠
 - 잠금 기능이 없는 보드(HELLO 보드 기능에 잠금 비트 없음)는 잠금 편집기가 꺼짐. 지금 목록의 보드는 모두 잠금 있음
 - 자동 잠금 비트(HELLO 22 bit3)가 없는 1.4.0 이상 보드: 자동 잠금 칸에 "이 보드는 자동 잠금을 지원하지 않습니다" 안내
 - 버튼: [연결]/[연결 끊기], [새로고침]
@@ -179,7 +181,7 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
 - 형식: `N자 입력 · M자 더 입력 가능 (사용 / 용량 바이트)`
 - 기준: 보드의 모든 슬롯(HELLO 슬롯 수) 전체 블롭 크기 (헤더 8바이트 + 슬롯마다 2바이트 + 문자열 + 패턴 암호)
 - `{ENTER}` 같은 매크로 표기도 쓴 글자 수만큼 차지
-- 용량은 HELLO가 알림: CH552 128바이트(합계 최대 102자), CH32V203 4096바이트. 장치 미연결 상태와 `--mock`은 128바이트 기준
+- 용량은 HELLO가 알림: CH552 128바이트(합계 최대 102자), CH32V203 4096바이트, CH573(SAYO_2B3) 2048바이트. 장치 미연결 상태와 `--mock`은 128바이트 기준
 - 넘치면 빨간색, 저장 불가
 
 ### 버튼
@@ -206,12 +208,12 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
   - 창에 `⚠ 연결된 키보드를 식별할 수 없습니다`와 그 보드의 처음 설치 방법(`factory_boot`, [BOARDS.md](../docs/BOARDS.md)) 표시
   - [장입] 시 고른 보드가 맞는지 한 번 물음. 식별된 키보드와 다른 보드를 골랐을 때도 물음
 - 파일 크기 검사: 칩 용량(CH552 14,336바이트, CH32V203 앱 영역 52,992바이트, CH573 앱 영역 446,464바이트)을 넘으면 올리지 않음
-- **식별 문자열** (예: `MKFW1:MK6K1NL:CH552:1.7.0`)
+- **식별 문자열** (예: `MKFW1:MK6K1NL:CH552:1.7.2`)
   - hex 안에서 읽어 어느 보드·칩·버전용인지 표시
-  - 칩이 다르면 올리지 않음
+  - 칩이 다르면 올리지 않음(모든 보드, 강제 장입 없음)
   - 보드가 다르거나 식별 문자열이 없으면(옛 펌웨어, 다른 펌웨어)
     - CH552 보드: 주황 경고, [장입] 때 한 번 더 물음
-    - CH32V203 보드: 빨간 경고. [장입] 때 "강제 장입" 확인 상자(기본 단추 취소, `confirm_force`). 동의하면 `hidboot` `force=True`. `hidboot`은 동의 없이는 지우기 전에 거부(`board_mismatch`)
+    - 자체 HID 부트로더 보드(CH32V203 SAYO_3X3·2X4·2X6, CH573 SAYO_2B3, `spec.hidboot`): 빨간 경고. [장입] 때 "강제 장입" 확인 상자(기본 단추 취소, `confirm_force`). 동의하면 `hidboot` `force=True`. `hidboot`은 동의 없이는 지우기 전에 거부(`board_mismatch`)
 - 처음 고르는 파일: `firmware/macro_keyboard/build/macro_keyboard-<보드>.hex`(`tools/build_fw.ps1`이 만듦), 없으면 `macro_keyboard.ino.hex`
   - CH32V203 보드: `build/ch32v203/macro_keyboard-<보드>.bin`, CH573 보드: `build/ch573/macro_keyboard-<보드>.bin` (`<칩>` 폴더, `.bin`만, 식별 문자열 확인은 같음)
 - 업데이트 모드 칩의 고유 ID가 연결되어 있던 키보드의 것(HELLO 32~35)과 같으면 "방금 연결된 키보드"로 표시
@@ -225,11 +227,11 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
 - CH32V203 보드(SAYO_3X3, SAYO_2X4, SAYO_2X6)·CH573 보드(SAYO_2B3): 업로더 대신 `core/hidboot.py`가 **자체 HID 부트로더**(`1209:C55E`, 드라이버 불필요)에 직접 장입
   - 칩 표에 `CH32V203 · 자체 1.0`(부트로더 버전) 표시
   - 앱 영역만 지움 → 설정 유지. 끊기면 다음에 꽂을 때 부트로더에 머묾
-- JUZH_3B4(JieLi AC6321A, 준비 중): 보드 목록 `boards.py`의 "준비 중" 목록 `PREPARING`(보드 헤더가 생기면 `BOARDS`로 옮김. 메인 창 보드 목록·`find`는 `ALL_BOARDS` = 둘 다)([보드 문서](../docs/board/BOARD_KEY12_JUZHEN_V01.md#jieli-sdk장입-조사))
+- JUZH_3B4(JieLi AC6321A, 준비 중, 보류: 복구 불가): 보드 목록 `boards.py`의 "준비 중" 목록 `PREPARING`(보드 헤더가 생기면 `BOARDS`로 옮김. 메인 창 보드 목록·`find`는 `ALL_BOARDS` = 둘 다)([보드 문서](../docs/board/BOARD_KEY12_JUZHEN_V01.md#jieli-sdk장입-조사))
   - 그림: 키 3×4 + 오른쪽 열에 노브 2개 위·아래, 그 사이 BT 슬롯 LED 1·2·3(툴팁·보드 목록·연결 정보에 뜻, SAYO_2B3 규칙과 같음). 충전 LED는 하드웨어 표시라 안 그림
   - 업데이트 창 `ui/jl_flash_dialog.py`(core `jluboot.JlFlasher`): 진입 방법(공장 `03 EF EF` / 우리 BOOT) → UBOOT `4C4A:3442` 찾기 → 백업 → 쓰기 → 재시작. 관리자 권한 안내·[관리자로 다시 실행]
-  - **쓰기는 자리만**(`WRITE_READY=False`): 이미지 형식·쓰기 방식이 정해지면 맞춤. [백업만] 뒤에는 로더가 리셋되므로 다시 전환하라고 안내
-  - 쓰기 순서는 준비됨(`WRITE_PLANS`·`write_planned`, 실행은 여전히 막음)
+  - **쓰기**: 쓰기 순서 구현됨(`WRITE_PLANS`·`write_planned`), 실행은 `WRITE_READY=False`로 막음, 보드 복구 불가로 보류. [백업만] 뒤에는 로더가 리셋되므로 다시 전환하라고 안내
+  - 쓰기 순서(실행은 막음)
     - `jl_isd.bin`을 그대로 0번지부터 씀. `FB00` 64 KiB 블록 0x00000·0x10000·0x20000 지우기(0x3E000 BTIF는 남김)
     - `FB04` 조각(≤0x8000, 4 KiB 정렬)마다 `FC0E` CRC 대조, 끝에 `FD05`로 전체 다시 읽어 비교
     - 되돌리기 `JlFlasher.restore`: 백업의 0–0x30000을 같은 순서로 다시 씀
@@ -237,7 +239,7 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
   - HELLO 칩 ID 미정(보드 정의 0)
   - `core/jluboot.py`: ROM USB 다운로드 모드(UBOOT, USB 저장장치)에 SCSI 명령. jl-uboot-tool 일부 이식(MIT 고지). Windows SPTI, 드라이버 변경 없음(읽기·쓰기로 열 때 관리자 권한이 필요할 수 있음)
   - 진입(USB만, 어댑터·동글 없음, `ENTRY_METHODS`·`enter_uboot`): 공장 펌웨어 = 벤더 HID(`514C:8850` Report 3)에 `03 EF EF` + 0 채움 65 B, 우리 펌웨어 = BOOT 명령. 시험 펌웨어(`4A4C:4155`)도 진입 HID로 찾음. UBOOT 장치 `4C4A:3442`, 이름 "UBOOT"
-  - 순서: RAM 로더 실행(BD19 `bd19loader.bin`, 0x2000) → 칩·플래시 ID 대조 → 전체 백업(두 번 읽어 비교, SHA-256) → 지우기·쓰기·확인 읽기 → 재시작. BD19 로더는 RAM 0x7A00에 설정 블록(`UIMMTAG-` + `SPI=2_3_0_0`)을 먼저 쓰고 첫 명령 `FC14`로 동작(PM 확인, 2026-11-15, 읽기·백업 성공). 쓰기는 설계 중
+  - 순서: RAM 로더 실행(BD19 `bd19loader.bin`, 0x2000) → 칩·플래시 ID 대조 → 전체 백업(두 번 읽어 비교, SHA-256) → 지우기·쓰기·확인 읽기 → 재시작. BD19 로더는 RAM 0x7A00에 설정 블록(`UIMMTAG-` + `SPI=2_3_0_0`)을 먼저 쓰고 첫 명령 `FC14`로 동작(PM 확인, 2026-11-15, 읽기·백업 성공). 쓰기: 쓰기 순서 구현됨(`WRITE_PLANS`·`write_planned`), 실행은 `WRITE_READY=False`로 막음, 보드 복구 불가로 보류
   - 로더 실측 경로(`jluboot.py`): `bd19loader.bin`을 0x2000에 그대로 씀 → 설정 블록(64 B)을 MengLi 인코딩해 0x7A00에 쓰고 되읽어 확인 → 점프
     - 로더에 처리기가 없는 `FC15`·`FC0F`·`FC16`은 보내기 전에 거부. BD19는 READ_KEY(`FC09`) 생략
     - 명령 사이가 2.5초를 넘으면 "다시 전환" 안내로 거부(로더는 3초 유휴면 리셋)
@@ -256,6 +258,11 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
 - GUI 1.4: 자동 잠금 (펌웨어 1.4.0 이상)
 - GUI 1.6.0: 장입할 보드 선택, 패턴 2단계부터 (펌웨어 1.6.0 이상, 그 전은 4단계)
 - GUI 1.7.0 (2026-11-07): CH32V203 보드, 자체 HID 부트로더 장입(`hidboot`). 맞지 않는 `.bin`은 빨간 경고 + 강제 장입 확인
+- 2026-11-14 (1.7.x): 배터리 표시(연결 막대 넷째 줄, BATTERY `0x07`)
+- 2026-11-15: [세로 보기](돌려 쓰는 보드), JieLi(JUZH_3B4) 업데이트 창(진입·백업, 쓰기 막음)
+- 2026-11-16: [공장 초기화](설정을 지우고 블루투스 보드는 페어링 지우기 `0x08`까지)
+- 2026-11-17: 옛 보드 이름 별칭(MK6K1N → MK6K1NL), 보드 기능 비트를 펌웨어와 맞춤(MK6K1NL 0x03 → 0x0B 자동 잠금)
+- 2026-11-20: SAYO_2B3 LED 뜻 툴팁, JUZH_3B4 "(보류)" 표시. 문서 정리: 저장 용량에 CH573 2048바이트, JieLi 쓰기 상태 표기 통일(보류)
 
 ## 매크로 문법 요약
 

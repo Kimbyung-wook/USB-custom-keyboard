@@ -71,6 +71,11 @@ class BoardSpec:
         return f"macro_keyboard-{self.name}.hex"
 
     @property
+    def on_hold(self) -> bool:
+        """Work on the board is stopped (ON_HOLD_TEXT at the end of the description)."""
+        return self.description.endswith(ON_HOLD_TEXT)
+
+    @property
     def led_help(self) -> str:
         """The LED explanation, one "name: meaning" line each."""
         return "\n".join(f"{name}: {text}" for name, text in self.leds)
@@ -111,6 +116,12 @@ def _object(word: str) -> str:
     """을/를 after a key or switch name read aloud: L, M, N, R, 1, 3, 6, 7, 8, 0
     end in a consonant (엘, 엠, 일, 칠, ...)."""
     return "을" if word[-1] in "LMNR136780" else "를"
+
+
+# Bluetooth slot LEDs, the same rules as SAYO_2B3 (docs/board/BOARD_SAYO_2X3B_RGB.md, LED table)
+BT_SLOT_LED_RULES = ("페어링 대기 = 빠르게 깜빡임(0.2초), 재연결 중 = 느리게 깜빡임(1초), "
+                     "연결됨 = 3초 켜진 뒤 꺼짐, 슬롯 바꿈 = 그 슬롯이 1초 켜짐. "
+                     "광고는 60초 뒤 멈추고 LED도 꺼짐")
 
 
 # features = the HELLO byte 5 the firmware sends: BOARD_FEATURES of the board file,
@@ -173,6 +184,12 @@ BOARDS = (
                     | BOARD_FEATURE_BLE),
               boot_config=0, boot_key="4", hidboot=True, power_switch="SW1", bluetooth=True,
               boot_led="L5 빨강 LED가 깜빡입니다",
+              # Status LEDs on the side, slot 1/2/3 = L8/L7/L6 like keys 1/2/3
+              # (src/core/bt_led.h BTLED_*; docs/board/BOARD_SAYO_2X3B_RGB.md). Charging L1·L2: hardware only
+              leds=(("L8·L7·L6 파랑", "블루투스 슬롯 1·2·3. " + BT_SLOT_LED_RULES),
+                    ("L3 흰색", "키 입력"),
+                    ("L4 초록", "동글·USB 케이블"),
+                    ("L5 빨강", "배터리(낮음). 업데이트 모드에서는 깜빡임")),
               # The ROM bootloader leaves after about 6-15 s without traffic: start
               # flash.ps1 first (it waits for the chip), then enter
               factory_boot="부트로더가 아직 없으면(공장 펌웨어 또는 처음) PC에서 먼저 "
@@ -184,15 +201,13 @@ BOARDS = (
 )
 
 
-# Bluetooth slot LEDs, the same rules as SAYO_2B3 (docs/board/BOARD_SAYO_2X3B_RGB.md, LED table)
-BT_SLOT_LED_RULES = ("페어링 대기 = 빠르게 깜빡임(0.2초), 재연결 중 = 느리게 깜빡임(1초), "
-                     "연결됨 = 3초 켜진 뒤 꺼짐, 슬롯 바꿈 = 그 슬롯이 1초 켜짐. "
-                     "광고는 60초 뒤 멈추고 LED도 꺼짐")
-
-
 # Boards the GUI draws and flashes before the firmware has a board file for
 # them (tests/gui/test_consistency.py checks BOARDS against the board files).
 # A board moves into BOARDS with its board file.
+# The only JUZH_3B4 stopped answering after a test flash (2026-11-15): kept in
+# the lists, marked so nobody spends time on it (PM, 2026-11-20)
+ON_HOLD_TEXT = " (보류: 복구 불가)"
+
 PREPARING = (
     # JieLi AC6321A (family BD19), 12 keys (3 x 4) and 2 knobs in a column on the
     # right with the BT slot LEDs between them; also used turned 90 degrees
@@ -200,7 +215,7 @@ PREPARING = (
     # the ROM's USB download mode (UBOOT disk 4C4A:3442), reached over the same
     # USB cable: 03 EF EF on the factory firmware's vendor HID, BOOT on ours.
     # HELLO chip ID not decided yet (0: "unknown")
-    BoardSpec("JUZH_3B4", "12키 (3x4) + 노브 2개, 블루투스 (AC6321A)",
+    BoardSpec("JUZH_3B4", "12키 (3x4) + 노브 2개, 블루투스 (AC6321A)" + ON_HOLD_TEXT,
               Board(keys=12, knobs=2, rows=3, name="JUZH_3B4", chip_id=0,
                     # HELLO 0x1E like SAYO_2B3 (hal/ac6321a/juzh_3b4.h: BOARD_BATTERY 1, BOARD_BLE = MK_BLE, 1 by default)
                     features=BOARD_FEATURE_LOCK | BOARD_FEATURE_BATTERY | BOARD_FEATURE_AUTO_LOCK

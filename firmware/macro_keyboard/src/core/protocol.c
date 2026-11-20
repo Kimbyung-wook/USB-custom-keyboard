@@ -24,9 +24,17 @@
 #else
 #define FEATURE_BLE 0
 #endif
+// HELLO's name field is a fixed 8 bytes, deliberately not NUL-terminated (an
+// 8-character BOARD_NAME fills it exactly). Tell GCC so with the nonstring
+// attribute; SDCC (CH552) has no __attribute__, so leave it empty there.
+#if defined(__GNUC__)
+#define MK_NONSTRING __attribute__((nonstring))
+#else
+#define MK_NONSTRING
+#endif
 __code struct {
   uint8_t head[7];
-  char name[8];
+  char name[8] MK_NONSTRING;
 } boardInfo = {{BOARD_INFO_VERSION, BOARD_CHIP_ID, BOARD_KEYS, BOARD_KNOBS,
                 BOARD_ROWS,
                 BOARD_FEATURES | FEATURE_BATTERY | FEATURE_BLE |

@@ -33,8 +33,10 @@
 | MK6K1NL | SAYO_3X3 |
 |---|---|
 | ![MK6K1NL 키 배치](images/buttons_mk6k1nl.svg) | ![SAYO_3X3 키 배치](images/buttons_sayo_3x3.svg) |
-| **SAYO_2X4** | |
-| ![SAYO_2X4 키 배치](images/buttons_sayo_2x4.svg) | |
+| **SAYO_2X4** | **SAYO_2X6** |
+| ![SAYO_2X4 키 배치](images/buttons_sayo_2x4.svg) | ![SAYO_2X6 키 배치](images/buttons_sayo_2x6.svg) |
+| **SAYO_2B3** | |
+| ![SAYO_2B3 키 배치](images/buttons_sayo_2b3.svg) | |
 
 - 주황 = 부트로더 진입 키. 칩 핀맵 그림(`pinmap_<보드>.svg`)은 각 보드 문서 3절. 그림 다시 그리기: [board/_TEMPLATE.md](board/_TEMPLATE.md#그림-만들기)
 
@@ -42,13 +44,13 @@
 
 - 지원 보드(위 생성 표·업데이트 표)지만 기판 확인이 덜 끝난 보드
 - SAYO_2X6(SayoDevice 12키, 기판 `2x6_RGB`, CH32V203C8U6): 칩·키·LED 핀 확인 끝, 자체 부트로더·꽂을 때 LED 점검 확인. 본 펌웨어 키 입력·GUI 설정은 확인 전([보드 문서](board/BOARD_SAYO_2X6_RGB.md))
-- SAYO_2B3(SayoDevice 6키 무선, 기판 `2x3M_BLE_Ver1.1`, CH573F QFN28): 키·LED 핀, 전원 확인. 자체 부트로더(`firmware/bootloader_ch573`, 진입 키 4, [BOOTLOADER_CH573.md](BOOTLOADER_CH573.md)) 설치·확인. 본 펌웨어: USB 유선 + 블루투스 슬롯 3개, 배터리 %. 기판 확인(2026-11-16, 판 131,648 B): 슬롯 1 PC·슬롯 2 휴대폰 입력, 재연결, 슬롯 분리([REQ-BLE-01·04·13](REQUIREMENTS.md#ble-무선동글)). 확인 전: 슬롯 3, 키 5·6 누를 때 입력, GUI 설정([보드 문서](board/BOARD_SAYO_2X3B_RGB.md))
+- SAYO_2B3(SayoDevice 6키 무선, 기판 `2x3M_BLE_Ver1.1`, CH573F QFN28): 키·LED 핀, 전원 확인. 자체 부트로더(`firmware/bootloader_ch573`, 진입 키 4, [BOOTLOADER_CH573.md](BOOTLOADER_CH573.md)) 설치·확인. 본 펌웨어: USB 유선 + 블루투스 슬롯 3개, 배터리 %. 기판 확인: 슬롯 1 PC·슬롯 2 휴대폰 입력, 재연결, 슬롯 분리([REQ-BLE-01·04·13](REQUIREMENTS.md#ble-무선동글)), 슬롯 LED(판 3ACC4E29, 2026-11-17). 확인 전: 슬롯 3, 키 5·6 누를 때 입력, GUI 설정([보드 문서](board/BOARD_SAYO_2X3B_RGB.md))
 
 ## 준비 중 보드
 
 - 동글(SAYO_2B3용 USB 동글, CH582F): 우리 펌웨어 `firmware/dongle_ch582`(`1209:C55F`, [BOARD_DONGLE_CH582.md](board/BOARD_DONGLE_CH582.md)) 빌드만, 미장입. SAYO_2B3와 연결은 다음([REQ-BLE-12](REQUIREMENTS.md#ble-무선동글))
 - JUZH_3B4: 12키(가로: 3행 × 4열 왼쪽) + 노브 2(오른쪽 위·아래) 무선, 반시계 90° 세로(키 4×3 아래, 노브 위쪽 왼쪽·오른쪽)도 씀(GUI "세로 보기"), 노브 사이 LED 3개 = BT 슬롯 LED(계획), 충전 LED 2개(3색 패키지로 보임, 확인된 색 R·G, 하드웨어 표시 추정), 핀 미확인, 본 펌웨어 HAL 초안 있음(`src/hal/ac6321a/`, 칩 미검증, 핀 미정), GUI는 준비 중 목록(`PREPARING`), 칩 각인 `BP3D136-21A4`(QFN32 4×4, 24 MHz 크리스털, JieLi AC6321A(BD19 = AC632N 계열, BLE 전용) 확정(UBOOT 이름 BD19, 실크 점 = 1번, RF·OSC 배치, USB0 14·15 도통, 사용자 확인. AC6956C 판단 철회, [칩 특성](CHIPS.md#jieli-ac6321a-juzh_3b4-준비-중))). 공장 펌웨어 USB `514C:8850`(HID). **시험 펌웨어 장입 뒤 USB·BLE 안 잡혀 복구 불가, 보류**(2026-11-15. ROM 진입은 USB 키·UART 키 하드웨어뿐, 납땜·어댑터 불가. 되살리려면 Blue Pill USB 키 송신기(납땜 없음, 실물 미시험), 납땜 지원 또는 JieLi USB 업데이터 동글). 공장 펌웨어 백업 있음(저장소 밖). 장입 경로는 ROM USB 모드(UBOOT): 처음 설치는 공장 벤더 HID `03 EF EF`로 진입(확인), 이후 GUI BOOT 명령(구현됨, 실기 미확인)
-- SAYO_2X6 이름은 확정(기판 `2x6_RGB`). SAYO_2B3 이름도 확정(옛 이름 BT_2X3, 2026-11-13). JUZH_3B4 이름 확정(2026-11-15). 파일 위치와 할 일: [NEW_BOARD.md 9절](NEW_BOARD.md#9-식별-전-보드)
+- 준비 중 보드의 파일 위치와 할 일: [NEW_BOARD.md 9절](NEW_BOARD.md#9-식별-전-보드)
 
 | 이름 | 제품 | 배치 | 칩 | 문서 |
 |---|---|---|---|---|
@@ -100,3 +102,10 @@
 6. 본 펌웨어에서의 동작: 보드 파일, 빌드, 다른 점
 7. 확인 결과
 - 이력은 각 절 끝 **이력**
+
+## 이력
+
+- 2026-11-13: 이름 확정 SAYO_2X6(기판 `2x6_RGB`), SAYO_2B3(옛 이름 BT_2X3)
+- 2026-11-15: 이름 확정 JUZH_3B4
+- 2026-11-17: MK6K1N·MK6K1NL을 MK6K1NL 하나로(옛 이름은 별칭)
+- 2026-11-20: 키 배치 그림에 SAYO_2X6·SAYO_2B3 추가

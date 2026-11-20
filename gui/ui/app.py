@@ -117,7 +117,8 @@ class MainWindow(QMainWindow):
         # Short names keep the status text beside it wide; the description is the item tooltip
         for spec in boards.ALL_BOARDS:   # boards still being prepared last
             self._add_board_item(spec.name, spec.description
-                                 + (f"\n{spec.led_help}" if spec.leds else ""))
+                                 + (f"\n{spec.led_help}" if spec.leds else ""),
+                                 label=f"{spec.name} (보류)" if spec.on_hold else spec.name)
         self.board_combo.activated.connect(self._on_board_picked)
         conn.addWidget(self.conn_label, 1)
         conn.addWidget(self.board_combo)
@@ -335,8 +336,8 @@ class MainWindow(QMainWindow):
         if spec:
             self.set_board(spec.layout)
 
-    def _add_board_item(self, name: str, description: str) -> None:
-        self.board_combo.addItem(name, name)
+    def _add_board_item(self, name: str, description: str, label: str = "") -> None:
+        self.board_combo.addItem(label or name, name)
         self.board_combo.setItemData(self.board_combo.count() - 1, description, Qt.ToolTipRole)
 
     def _sync_board_combo(self) -> None:

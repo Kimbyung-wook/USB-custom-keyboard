@@ -198,20 +198,25 @@
 - 저속 클록: 32 kHz 크리스털 핀이 다른 용도(키)면 내부 LSI로 BLE를 돌림. 시험 펌웨어에서 크리스털 핀부터 확인
 - 동글이 있는 무선 보드: 동글 칩(CH582F)도 같은 계열 SDK로 따로 펌웨어를 만듦(`firmware/dongle_ch582`). 동글 핀 시험은 `tests/hw/ch582_dongle`
 
+### 8-2. JieLi(JUZH_3B4)에서 배운 점
+
+- **장입 전에 복구 경로부터 확보**: ROM 다운로드 모드에 다시 들어갈 수단(진입 키·어댑터)이 앱과 무관하게 있는지 먼저 확인. JUZH_3B4는 시험 펌웨어 장입·검증은 성공했지만 리셋 뒤 USB·BLE가 안 잡혀 복구 불가(보류)
+- 공장 펌웨어 백업은 두 번 읽어 비교(SHA-256)한 뒤 저장소 밖에 둠
+- 칩 판단은 각인·데이터시트 핀 배치·USB VID·ROM 응답(UBOOT 이름)으로 교차 확인. 각인만 보고 정하면 틀림: TLSR8258 → AC6956C → AC6321A로 두 번 고침
+- 근거: [BOARD_KEY12_JUZHEN_V01.md](board/BOARD_KEY12_JUZHEN_V01.md#1-개요)
+
 ## 9. 식별 전 보드
 
 - 칩·핀·LED·부트로더를 모르는 상태에서 미리 준비하는 범위와 파일 위치. 코드 세션도 이 표를 따름
 - 이름 확정: SAYO_2X6(기판 `2x6_RGB` 확인), SAYO_2B3(옛 이름 BT_2X3. Sayo 제품, 2B3 = 2×3 블루투스, 8자 이하, 2026-11-13), JUZH_3B4(기판 `KEY12-JUZHEN_V01`, 3B4 = 3×4 블루투스, 노브 2는 이름에 없음, 2026-11-15)
 - 블루투스 보드 이름: `<이름>_<행>B<열>`. 문서 파일은 기판 표기 그대로(예: `BOARD_KEY12_JUZHEN_V01.md`)
-- SAYO_2X6: 핀 확인 끝(2026-11-13). 아래 9-1의 "식별 후" 항목(보드 파일, `config.h`, `boards.py`, 빌드·장입 스크립트, host 시험)은 만들어짐. 그림(`buttons_<보드>.svg` 등)만 남음. 같은 칩이라 칩 표·HAL·시험 펌웨어는 새로 안 만듦
+- 식별 끝(지원 보드, 이 표에서 뺌): SAYO_2X6([보드 문서](board/BOARD_SAYO_2X6_RGB.md)), SAYO_2B3([보드 문서](board/BOARD_SAYO_2X3B_RGB.md)). 요약은 [BOARDS.md](BOARDS.md)
 
 | 이름 | 제품 | 배치 | 알려진 것 | 문서 |
 |---|---|---|---|---|
-| `SAYO_2X6` | SayoDevice 12키, 기판 `2x6_RGB` | 2행 × 6열, 12키 | CH32V203C8U6, 키·LED 핀 확인, 보드 파일·자체 부트로더 있음, 본 펌웨어 확인 중(2026-11-13) | [BOARD_SAYO_2X6_RGB.md](board/BOARD_SAYO_2X6_RGB.md) |
-| `SAYO_2B3` | SayoDevice 6키 | 2행 × 3열, 6키 | 블루투스. 기판 `2x3M_BLE_Ver1.1`, CH573F. 키·LED 핀 확인, 자체 부트로더 설치, 본 펌웨어 1단계(USB 유선), 동글 CH582F 미장입(2026-11-13) | [BOARD_SAYO_2X3B_RGB.md](board/BOARD_SAYO_2X3B_RGB.md), 동글 [BOARD_DONGLE_CH582.md](board/BOARD_DONGLE_CH582.md) |
 | `JUZH_3B4` | 제조사 확인 필요, 12키 + 노브 2 | 3행 × 4열, 12키 | 블루투스·배터리. 기판 `KEY12-JUZHEN_V01`, 칩 JieLi AC6321A(BD19, 각인 `BP3D136-21A4`). 이식 준비 중, 공장 펌웨어 지워도 됨(2026-11-15) | [BOARD_KEY12_JUZHEN_V01.md](board/BOARD_KEY12_JUZHEN_V01.md) |
 
-- SAYO_2B3 파일 위치(지금): 보드 헤더 `firmware/macro_keyboard/src/hal/ch573/sayo_2b3.h`, HAL `src/hal/ch573/`, 빌드 `firmware/macro_keyboard/Makefile.ch573`, 자체 부트로더 `firmware/bootloader_ch573/`, 시험 펌웨어 `tests/hw/ch573/test_ch573/`, 동글 `firmware/dongle_ch582/`·`tests/hw/ch582_dongle/`. GUI 보드 목록·칩 표·`build_fw.ps1`·`flash.ps1`에 등록됨(2026-11-14)
+- SAYO_2B3 파일 위치(참고, 식별 끝): 보드 헤더 `firmware/macro_keyboard/src/hal/ch573/sayo_2b3.h`, HAL `src/hal/ch573/`, 빌드 `firmware/macro_keyboard/Makefile.ch573`, 자체 부트로더 `firmware/bootloader_ch573/`, 시험 펌웨어 `tests/hw/ch573/test_ch573/`, 동글 `firmware/dongle_ch582/`·`tests/hw/ch582_dongle/`. GUI 보드 목록·칩 표·`build_fw.ps1`·`flash.ps1`에 등록됨(2026-11-14)
 - JUZH_3B4: 문서만 있음. 칩은 AC6321A로 정해짐(AC6956C 판단 철회). 시험 펌웨어 초안 `tests/hw/ac6321a/test_ac6321a`(미검증, 장입은 사용자 "ㄱㄱ" 뒤, 백업 권장). 식별 체크리스트는 보드 문서 1절
 
 ### 9-1. 파일 구조

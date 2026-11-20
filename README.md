@@ -10,7 +10,7 @@
 - PC GUI에서 문자열 확인·수정
 - 펌웨어 업로드, 설정, 문자열 출력을 모두 USB 포트 하나로 처리
 
-## 현재 버전 (2026-11-07)
+## 현재 버전 (2026-11-17)
 
 <!-- gen:versions -->
 | 항목 | 버전 | 정의한 곳 |
@@ -35,7 +35,7 @@
 
 | 식별자 | 요구사항 | 현재 상태 |
 |---|---|---|
-| REQ-BOARD-01 | 시중 매크로 키보드의 **핀맵을 식별해서 펌웨어를 개조** | ✅ CH552·CH32V203·CH573 보드 6개 핀맵 식별, 본 펌웨어로 실제 장치 동작 확인(SAYO_2X6은 키 입력 확인 전, SAYO_2B3은 USB·블루투스 입력 확인) ([BOARDS.md](docs/BOARDS.md)) |
+| REQ-BOARD-01 | 시중 매크로 키보드의 **핀맵을 식별해서 펌웨어를 개조** | ✅ CH552·CH32V203·CH573 보드 5개 핀맵 식별, 본 펌웨어로 실제 장치 동작 확인(SAYO_2X6은 키 입력 확인 전, SAYO_2B3은 USB·블루투스 입력 확인) ([BOARDS.md](docs/BOARDS.md)) |
 | REQ-KEY-01 | **키마다 길게(약 20자 이상)** 입력 (원래 제품은 약 8자) | ✅ CH552 보드: 9개 슬롯이 **합계 102자**(DataFlash 128바이트)를 나눠 씀. 노브에 키 하나씩 넣으면 키 6개 합계 85자(평균 약 14자). CH32V203 보드: 합계 4070자(9키)·4072자(8키). **GUI가 전체·남은 글자 수를 계산해 저장 가능 여부 표시** |
 | REQ-KEY-03 | 노브는 **단순 기능**(방향키, Enter 등 키 하나)으로 충분 | ✅ 노브 시계 방향/반시계 방향/누르기에 키 하나 또는 짧은 매크로 할당 |
 | REQ-LOCK-01 | **연결할 때마다 패턴 암호를 입력해야 출력**(아무나 못 쓰게). 패턴은 GUI에서 설정. 입력 전 빨간 LED, 통과 후 파란 LED | ✅ 모든 보드, 실제 장치에서 동작 확인 |
@@ -48,15 +48,16 @@
 
 | 기능 | 내용 |
 |---|---|
-| 하드웨어 조사 | ✅ 6개 보드 핀·LED·부트로더 확인 ([BOARDS.md](docs/BOARDS.md)). SAYO_2X6(12키): 본 펌웨어 키 입력·GUI 설정 확인 전 |
+| 하드웨어 조사 | ✅ 5개 보드 핀·LED·부트로더 확인 ([BOARDS.md](docs/BOARDS.md)). SAYO_2X6(12키): 본 펌웨어 키 입력·GUI 설정 확인 전 |
 | 본 펌웨어 ([firmware/macro_keyboard](firmware/macro_keyboard/)) | ✅ 키별 문자열 입력, 빌드와 PC 검사(host_test) 통과 |
 | 설정 통신 규격 | ✅ [docs/PROTOCOL.md](docs/PROTOCOL.md) |
 | 설정 GUI | ✅ 실제 장치와 동작 확인. 키보드 없이 `--mock`으로도 실행 가능 |
+| 공장 초기화 | ✅ GUI [공장 초기화] ([REQ-GUI-09](docs/REQUIREMENTS.md#gui)): 키·노브 문자열, 패턴 암호, 자동 잠금을 지움. 블루투스 보드는 페어링까지(`0x08`). 잠겨 있어도 됨. 구현됨, 기판 확인 전 |
 | 패턴 암호 (잠금) | ✅ 2~8단계, 노브(노브 없는 보드는 아무 키) 2초로 입력 시작, 다시 잠그기, 자동 잠금 N분 ([잠금 상태도](#잠금-상태도)). 확인 절차: [firmware/macro_keyboard/README.md](firmware/macro_keyboard/README.md#4-잠금-확인) |
 | 보드 정보 | ✅ HELLO로 칩·키/노브 수·보드 이름을 알리고 GUI가 그 배치로 화면 구성 ([docs/BOARD_INFO.md](docs/BOARD_INFO.md)) |
 | 펌웨어 업데이트 | ✅ GUI 업데이트 창: 장입할 보드 선택, 파일 식별 문자열 확인, 식별 못 한 키보드(공장 펌웨어 등)도 확인 후 장입. CH32V203 보드는 **자체 HID 부트로더**로 브리지 없이 업데이트(처음 한 번만 BOOT 브리지, [docs/BOOTLOADER_CH32V203.md](docs/BOOTLOADER_CH32V203.md)) |
-| 키별 LED | ✅ MK6K1NL·SAYO_3X3·SAYO_2X4: 누르는 동안 누른 키만 초록, 나머지는 꺼짐 |
-| 무선 키보드 SAYO_2B3 | 🔶 CH573F. 핀·전원 확인, 자체 HID 부트로더 설치·확인([BOOTLOADER_CH573.md](docs/BOOTLOADER_CH573.md)). 본 펌웨어 BLE 1단계: USB 유선 + 블루투스 HID(기기 1대, 키 5 재페어링, 60초 광고 멈춤), 유·무선 자동 전환, 배터리 %(BLE 배터리 서비스, 설정 명령 `0x07`) 기판 확인(2026-11-14). GUI 보드 목록 등록, `build_fw.ps1`·`flash.ps1 -Board sayo_2b3`. BLE 2단계 슬롯 3개(REQ-BLE-04) 기판 확인(2026-11-16, 판 131,648 B, CRC32 3ACC4E29): 슬롯 1 PC·슬롯 2 휴대폰 입력, 재연결(전원 재시작 포함), 슬롯 분리. 키 5·6도 누를 때 입력(REQ-KEY-08, 장입됨, 기판 확인 전). 동글 연결은 다음(REQ-BLE-12) |
+| 키별 LED | ✅ MK6K1NL·SAYO_3X3·SAYO_2X4: 누르는 동안 누른 키만 초록, 나머지는 꺼짐. SAYO_2X6은 같은 코드, 키 입력 확인 전. SAYO_2B3은 키별 LED 없음(상태 LED 6개) |
+| 무선 키보드 SAYO_2B3 | 🔶 CH573F. 자체 HID 부트로더(키 4, [BOOTLOADER_CH573.md](docs/BOOTLOADER_CH573.md)). 본 펌웨어: USB 유선 + 블루투스 HID 슬롯 3개(REQ-BLE-04), 유·무선 자동 전환, 배터리 %(설정 명령 `0x07`), 슬롯별 재페어링(키 5+6 2초). 기판 확인: 슬롯 1 PC·슬롯 2 휴대폰 입력, 재연결(전원 재시작 포함), 슬롯 분리, 슬롯 LED(판 CRC32 3ACC4E29, 2026-11-17). 확인 전: 키 5·6 입력(REQ-KEY-08), 슬롯 3, 60초 광고 멈춤, GUI 설정. 동글 연결은 다음(REQ-BLE-12) |
 | 블루투스 동글 (준비 중) | 🔶 CH582F, BLE HID 키보드를 USB 키보드로 전달(`1209:C55F`). 펌웨어 빌드·PC 검사 통과, 미장입([board/BOARD_DONGLE_CH582.md](docs/board/BOARD_DONGLE_CH582.md)) |
 
 ### 이력
@@ -74,6 +75,10 @@
 - 2026-11-16: 요구사항 식별자([docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)), 핵심 요구사항 #1~#4 → REQ 식별자. SAYO_2B3 슬롯 3개 장입·슬롯 1·2 기판 확인
 - 2026-11-16: SAYO_2B3 블루투스 입력 고침, PC·휴대폰 입력·재연결·슬롯 분리 기판 확인
 - 2026-11-16: SAYO_2X6·SAYO_2B3를 지원 보드로(준비 중은 동글·JUZH_3B4)
+- 2026-11-17: MK6K1N·MK6K1NL을 MK6K1NL 하나로 합침(같은 기판, 옛 이름은 별칭, 지원 보드 5개)
+- 2026-11-17 (1.7.2): CH552 장입 직후 USB 다시 잡기(장치 인식 오류 고침)
+- 2026-11-17: SAYO_2B3 슬롯 연결·슬롯 LED 기판 확인(판 3ACC4E29)
+- 2026-11-20: 문서 전반 검토 반영(공장 초기화 행, 폴더·도구 표)
 
 ## 잠금 상태도
 
@@ -148,10 +153,10 @@ stateDiagram-v2
   - 0분이면 자동 잠금 안 함
   - 해제 실패 횟수는 새로 5번
 - 패턴 암호가 저장되어 있으면 노브 누르기 문자열은 뗄 때(2초 미만) 입력됨
-- **노브 없는 보드(8/9키)**: 그림의 "노브 2초"는 **아무 키 2초**
+- **노브 없는 보드(8/9/12키, SAYO_2B3)**: 그림의 "노브 2초"는 **아무 키 2초**
   - 패턴 단계는 키만
   - 키는 누를 때 입력(암호가 있어도, [REQ-KEY-05](docs/REQUIREMENTS.md#key-입력).). 풀린 상태에서 2초 눌러 다시 잠그면 그 키가 한 번 입력됨 ([MANUAL 10장](docs/MANUAL.md#10-노브-없는-보드에서-다른-점))
-- 꽂는 순간 진입 키(키 D / 9키 키 7 / 8키 키 5)를 누르고 있으면 부트로더로 들어가므로, 2초 누르기는 꽂은 뒤에 함
+- 꽂는 순간 진입 키(키 D / 9키 키 7 / 8키 키 5 / 12키 키 7, SAYO_2B3은 키 4를 누른 채 SW1 켜기)를 누르고 있으면 부트로더로 들어가므로, 2초 누르기는 꽂은 뒤에 함
 
 ### 이력 (잠금)
 
@@ -164,7 +169,7 @@ stateDiagram-v2
 ## 하드웨어 요약
 
 - 보드별 칩·키·LED·부트로더·진입 키: [docs/BOARDS.md](docs/BOARDS.md)
-- 핀·확인 결과: `docs/board/BOARD_<보드>.md` ([MK6K1NL](docs/board/BOARD_MK6K1NL.md), [SAYO_3X3](docs/board/BOARD_SAYO_3X3_RGB.md), [SAYO_2X4](docs/board/BOARD_SAYO_2X4_RGB.md), [SAYO_2X6](docs/board/BOARD_SAYO_2X6_RGB.md), 준비 중 [SAYO_2B3](docs/board/BOARD_SAYO_2X3B_RGB.md), [동글](docs/board/BOARD_DONGLE_CH582.md), [JUZH_3B4](docs/board/BOARD_KEY12_JUZHEN_V01.md))
+- 핀·확인 결과: `docs/board/BOARD_<보드>.md` ([MK6K1NL](docs/board/BOARD_MK6K1NL.md), [SAYO_3X3](docs/board/BOARD_SAYO_3X3_RGB.md), [SAYO_2X4](docs/board/BOARD_SAYO_2X4_RGB.md), [SAYO_2X6](docs/board/BOARD_SAYO_2X6_RGB.md), [SAYO_2B3](docs/board/BOARD_SAYO_2X3B_RGB.md). 준비 중 [동글](docs/board/BOARD_DONGLE_CH582.md), [JUZH_3B4](docs/board/BOARD_KEY12_JUZHEN_V01.md))
 
 ## 폴더 구조
 
@@ -212,19 +217,24 @@ stateDiagram-v2
 | [tests/hw/ch573/test_ch573/](tests/hw/ch573/test_ch573/) | CH573 보드(SAYO_2B3) 하드웨어 확인: 키·LED 핀, 전압(ADC) |
 | [tests/hw/ac6321a/test_ac6321a/](tests/hw/ac6321a/test_ac6321a/) | AC6321A 보드(JUZH_3B4) 하드웨어 확인, **미검증 초안**(장입 뒤 USB·BLE 안 잡힘, 보류) |
 | [tests/hw/ch582_dongle/](tests/hw/ch582_dongle/) | CH582 동글 핀 시험: 쓰는 USB 포트, 32 kHz 크리스털 |
+| [firmware/bootloader_ch32v203/](firmware/bootloader_ch32v203/) | CH32V203 자체 HID 부트로더 ([BOOTLOADER_CH32V203.md](docs/BOOTLOADER_CH32V203.md)) |
 | [firmware/bootloader_ch573/](firmware/bootloader_ch573/) | CH573 자체 HID 부트로더 ([BOOTLOADER_CH573.md](docs/BOOTLOADER_CH573.md)) |
 | [firmware/dongle_ch582/](firmware/dongle_ch582/) | CH582 블루투스 동글 펌웨어 (빌드·PC 검사·장입 방법 포함) |
 | [firmware/jl_usbkey_ch32v203/](firmware/jl_usbkey_ch32v203/) | JieLi USB_KEY 어댑터(CH32V203): JUZH_3B4를 ROM 다운로드 모드(UBOOT)로 넣음. **보류**(`03 EF EF`로 진입돼 불필요), 빌드만 |
+| [firmware/jl_usbkey_bluepill/](firmware/jl_usbkey_bluepill/) | JieLi USB_KEY 송신기(Blue Pill): 멈춘 JUZH_3B4를 UBOOT로 넣는 복구용. **보류**, 빌드만(실물 미시험) |
 | [tools/](tools/) | 개발용 스크립트 (아래 표) |
 
 | tools/ 파일 | 용도 |
 |---|---|
-| `flash.ps1` | 부트로더 대기 후 자동 업로드. `-Hex`: CH552, `-Board sayo_3x3`/`sayo_2x4`: 자체 부트로더로 장입, `-Full`: 처음 설치(BOOT 브리지, wchisp로 부트로더만 → 진입 키로 앱) |
+| `flash.ps1` | 부트로더 대기 후 자동 업로드. `-Hex`: CH552, `-Board sayo_3x3`/`sayo_2x4`/`sayo_2x6`/`sayo_2b3`: 자체 부트로더로 장입, `-Full`: 처음 설치(BOOT 브리지, wchisp로 부트로더만 → 진입 키로 앱) |
 | `usb_monitor.ps1` | USB 장치 감지 기록 |
 | `build_fw.ps1` | 펌웨어 빌드, `-Board`로 보드 선택, 빌드 일자 기록 |
 | `build_gui.ps1` | GUI exe 빌드, 빌드 일자 기록 |
 | `capture_screens.py` | 문서용 GUI 화면 캡처 |
 | `draw_pinmap.py` | 문서용 보드별 핀 그림 |
+| `check_device.py` | 장치 점검: HELLO 보드를 `boards.py`와 비교, 설정 쓰기(`--write`)·확인(`--verify`)·복원(`--restore`) |
+| `gen_docs.py` | 문서의 생성 구역(`<!-- gen:이름 -->`)을 코드에서 채움, `--check`로 검사 |
+| `repo_facts.py` | 저장소 사실 읽기(보드 파일, 버전, 플래시 배치, Makefile 값). `gen_docs.py`와 검사(pytest)가 함께 씀 |
 
 ## 빠른 시작
 

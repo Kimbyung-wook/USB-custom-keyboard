@@ -28,6 +28,7 @@ from gui.ui.app import MOCK_FEATURES, SAMPLE_SLOTS, MainWindow, make_mock_connec
 from gui.core.bootloader import ChipInfo  # noqa: E402
 from gui.ui.flash_dialog import FirmwareDialog  # noqa: E402
 from gui.core.transport import MockDevice  # noqa: E402
+from gui.core.version import VERSION  # noqa: E402
 
 WIDTH = 720
 # Fits 128 bytes together with the lock pattern and auto-lock (SAMPLE_SLOTS does not)
@@ -37,10 +38,13 @@ SLOTS[5] = "{CTRL+Z}"
 LOCK = [0, 1, 2, 6]                      # A → B → C → ↻
 UID = bytes.fromhex("7DE20FBD")
 BOARD = p.Board(features=MOCK_FEATURES, uid=UID)
+# Shown firmware version = the current release (firmware and GUI versions match)
+MOCK_FW = tuple(int(n) for n in VERSION.split("."))
+MOCK_BUILD = (2026, 11, 17, 9, 0)
 
 
 def keyboard(locked: bool) -> MockDevice:
-    mock = MockDevice(capacity=128, fw=(1, 4, 0), build=(2026, 10, 27, 10, 8), board=BOARD,
+    mock = MockDevice(capacity=128, fw=MOCK_FW, build=MOCK_BUILD, board=BOARD,
                       storage=p.encode_blob(SLOTS, LOCK, autolock=10))
     mock.power_cycle()                   # starts locked, like a fresh plug-in
     if not locked:

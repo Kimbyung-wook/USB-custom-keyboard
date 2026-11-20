@@ -42,7 +42,7 @@ WCHISP ?= $(or $(MK_WCHISP),wchisp)
 
 ARCH := -march=rv32imac_zicsr_zifencei -mabi=ilp32 -msmall-data-limit=8
 DEFS := -DSYSCLK_FREQ_48MHz_HSI -DBOARD_$(BOARD) -DBLOB_CAPACITY=$(STORE_SIZE) -DBOOTLOADER=$(BOOTLOADER) $(EXTRA_DEFS)
-CFLAGS := $(ARCH) $(DEFS) -MMD -MP -Os -g -ffunction-sections -fdata-sections -Wall -Wextra -Wno-unused-parameter -Wno-unterminated-string-initialization
+CFLAGS := $(ARCH) $(DEFS) -MMD -MP -Os -g -ffunction-sections -fdata-sections -Wall -Wextra -Wno-unused-parameter
 ASFLAGS := $(ARCH) -x assembler-with-cpp
 USBD := src/hal/ch32v203/usb
 USERD := $(EXAM)/USB/USBFS/DEVICE/CompositeKM/User # system_ch32v20x, ch32v20x_it (USB files are patched in $(USBD))

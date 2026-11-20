@@ -10,6 +10,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
+from PySide6.QtCore import Qt  # noqa: E402
 from PySide6.QtWidgets import QApplication, QGridLayout  # noqa: E402
 
 from gui.core import boards, protocol as p  # noqa: E402
@@ -257,3 +258,52 @@ def test_sayo_2b3_image_over_app_area_refused(qapp, tmp_path):
     with pytest.raises(hidboot.BootError, match="최대 446464 B"):
         hidboot.Bootloader(dev).flash(image)
     assert dev.writes == 0
+
+
+# ---- SAYO_2B3 status LEDs (src/core/bt_led.h) and JUZH_3B4 on hold ----------
+
+def test_sayo_2b3_led_help():
+    import re
+    from pathlib import Path
+    bt_led = Path(__file__).resolve().parents[2] / "firmware" / "macro_keyboard" / "src" / "core" / "bt_led.h"
+    spec = boards.find("SAYO_2B3")
+    names = [name for name, _ in spec.leds]
+    assert names == ["L8·L7·L6 파랑", "L3 흰색", "L4 초록", "L5 빨강"]
+    help_ = spec.led_help
+    assert "블루투스 슬롯 1·2·3" in help_ and boards.BT_SLOT_LED_RULES in help_
+    assert "L3 흰색: 키 입력" in help_ and "L4 초록: 동글·USB 케이블" in help_ and "L5 빨강: 배터리" in help_
+    # the LED numbers are the firmware's (BTLED_* comments, slot 1/2/3 = L8/L7/L6)
+    fw = dict(re.findall(r"^#define\s+BTLED_(\w+)\s+0x[0-9A-Fa-f]+\s*//\s*(L\d+)", bt_led.read_text(encoding="utf-8"), re.M))
+    assert (fw["WHITE"], fw["GREEN"], fw["RED"]) == ("L3", "L4", "L5")
+    assert "·".join((fw["BLUE1"], fw["BLUE2"], fw["BLUE3"])) + " 파랑" == names[0]
+    assert "L1" not in help_ and "L2" not in help_            # charging LEDs: hardware only
+
+
+def test_sayo_2b3_leds_in_board_list_and_connection_tip(qapp):
+    spec = boards.find("SAYO_2B3")
+    w = MainWindow(make_mock_connector(MockDevice(board=spec.layout, capacity=2048)), auto_reconnect=False)
+    i = w.board_combo.findData("SAYO_2B3")
+    assert spec.led_help in w.board_combo.itemData(i, Qt.ToolTipRole)
+    assert w.connect_device()
+    assert "L8·L7·L6 파랑: 블루투스 슬롯 1·2·3" in w.conn_label.toolTip()
+    w.close()
+
+
+def test_juzh_3b4_marked_on_hold(qapp):
+    juzh = boards.find("JUZH_3B4")
+    assert juzh.on_hold and juzh.description.endswith("(보류: 복구 불가)")
+    assert [s.name for s in boards.ALL_BOARDS if s.on_hold] == ["JUZH_3B4"]
+    w = MainWindow(make_mock_connector(MockDevice()), auto_reconnect=False)
+    i = w.board_combo.findData("JUZH_3B4")
+    assert w.board_combo.itemText(i) == "JUZH_3B4 (보류)"
+    assert "보류: 복구 불가" in w.board_combo.itemData(i, Qt.ToolTipRole)
+    assert w.board_combo.itemText(w.board_combo.findData("SAYO_2B3")) == "SAYO_2B3"
+    w.close()
+
+
+def test_juzh_3b4_update_window_says_on_hold(qapp):
+    from PySide6.QtWidgets import QLabel
+    from gui.ui.jl_flash_dialog import JlFlashDialog
+    dlg = JlFlashDialog(boards.find("JUZH_3B4"), is_admin=lambda: True)
+    assert any("보류: 복구 불가" in label.text() for label in dlg.findChildren(QLabel))
+    dlg.close()

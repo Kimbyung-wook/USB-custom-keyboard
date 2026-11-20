@@ -1,6 +1,6 @@
 # macro_keyboard: 본 펌웨어 v1.7
 
-- 대상: [docs/BOARDS.md](../../docs/BOARDS.md)의 보드 전부 (CH552G: MK6K1NL / CH32V203: SAYO_3X3, SAYO_2X4, SAYO_2X6(본 펌웨어 확인 중) / CH573F: SAYO_2B3(본 펌웨어 확인 중)). 보드별 핀은 `docs/board/BOARD_<보드>.md`
+- 대상: [docs/BOARDS.md](../../docs/BOARDS.md)의 보드 전부 (CH552G: MK6K1NL / CH32V203: SAYO_3X3, SAYO_2X4, SAYO_2X6(본 펌웨어 키 입력·GUI 확인 전) / CH573F: SAYO_2B3(일부 확인, 키 5·6 입력·슬롯 3 등 확인 전)). 보드별 핀은 `docs/board/BOARD_<보드>.md`
 - 이 문서의 예시는 MK6K1NL 기준
 - 키·노브 동작마다 저장된 문자열(매크로)을 HID 키보드 입력으로 출력함
 - 요구사항: [docs/REQUIREMENTS.md](../../docs/REQUIREMENTS.md)
@@ -17,8 +17,12 @@
 | Caps Lock | 켜져 있어도 영문 대소문자가 쓴 그대로 입력되도록 보정 |
 | 연속 입력 | 출력 중에 누른 키는 최대 8개까지 순서대로 대기 |
 | 잠금 | 패턴 암호 저장 시 꽂을 때마다 잠긴 상태로 시작, 키에 반응 안 함. **노브 2초 누른 뒤** 패턴(2~8단계) 입력하면 풀림. 풀린 상태에서 같은 방법으로 다시 잠금. GUI에서 정한 시간(분) 동안 입력 없으면 자동 잠금(0분 = 안 함). 상태도는 [README의 잠금 상태도](../../README.md#잠금-상태도) |
+| 블루투스 (SAYO_2B3) | USB 유선 + BLE HID 슬롯 3개(기기 1대씩), 유·무선 자동 전환, 배터리 %(설정 명령 `0x07`). 조합: 키 6 + 키 1/2/3 2초 = 슬롯 바꿈, 키 5 + 키 6 2초 = 지금 슬롯 재페어링. `src/core/bt_app.c`, `src/hal/ch573/ble_ch573.c`, [보드 문서 6절](../../docs/board/BOARD_SAYO_2X3B_RGB.md#6-본-펌웨어에서의-동작) |
+| 공장 초기화 | GUI [공장 초기화]: 설정(문자열·패턴 암호·자동 잠금)을 지우고, 블루투스 보드는 `CMD_CLEAR_BONDS`(`0x08`)로 페어링(본딩·슬롯 기기)까지 지움. 잠겨 있어도 됨([PROTOCOL](../../docs/PROTOCOL.md#0x08-clear_bonds)) |
 
-### LED (WS2812 1개)
+### LED 색 (모든 보드 공통)
+
+- 아래 색은 키마다 LED인 보드(MK6K1NL, SAYO_3X3, SAYO_2X4, SAYO_2X6) 공통. SAYO_2B3은 단색 상태 LED 6개라 뜻이 다름 → [BOARD_SAYO_2X3B_RGB 4절](../../docs/board/BOARD_SAYO_2X3B_RGB.md#4-led)
 
 | 색 | 의미 |
 |---|---|
@@ -40,10 +44,10 @@
 
 | 방법 | 동작 |
 |---|---|
-| **진입 키를 누른 채 USB 연결** | CH552: 키 D(P1.5) → ROM 부트로더. CH32V203: 보드 파일의 `BOARD_BOOT_KEY`(9키 키 7, 8키 키 5) → 자체 HID 부트로더 |
+| **진입 키를 누른 채 USB 연결** | CH552: 키 D(P1.5) → ROM 부트로더. CH32V203: 보드 파일의 `BOARD_BOOT_KEY`(9키 키 7, 8키 키 5, 12키 키 7) → 자체 HID 부트로더. CH573(SAYO_2B3): SW1을 끄고 키 4를 누른 채 SW1 켜기 → 자체 HID 부트로더 |
 | GUI의 BOOT 명령 | GUI 업데이트 창 [업데이트 모드로 전환]. 잠긴 동안에는 거부 |
 
-- 보드별 진입 키·처음 설치: [docs/BOARDS.md](../../docs/BOARDS.md), CH32V203 부트로더 설계: [BOOTLOADER_CH32V203](../../docs/BOOTLOADER_CH32V203.md)
+- 보드별 진입 키·처음 설치: [docs/BOARDS.md](../../docs/BOARDS.md), 부트로더 설계: [BOOTLOADER_CH32V203](../../docs/BOOTLOADER_CH32V203.md), [BOOTLOADER_CH573](../../docs/BOOTLOADER_CH573.md)
 
 ### 잠금
 
@@ -92,8 +96,10 @@
 - 2026-11-10: 키마다 LED인 보드의 LED 점검이 둘레를 흐르는 빛으로 회전
 - 2026-11-13: SAYO_2B3(옛 이름 BT_2X3)용 `battery.c`·`bt_led.c`와 CH573 부품 추가(앱 연결 전)
 - 2026-11-13: SAYO_2B3 본 펌웨어 1단계(CH573, USB 유선, BLE 없음) `Makefile.ch573`, `bt_app.c`
-- 2026-11-14: SAYO_2B3 BLE HID 1단계(`ble_ch573.c`, 본딩 1대), 배터리 상태 명령 `0x07`, 설정 RAM 버퍼 하나(`BOARD_STORE_ONE_BUFFER`). 기판에서 유·무선 입력·전환·배터리 % 확인
 - 2026-11-13: SAYO_2X6(12키) 추가, LED 점검 빛 수 `BOARD_LED_RING_CHASE n`
+- 2026-11-14: SAYO_2B3 BLE HID 1단계(`ble_ch573.c`, 본딩 1대), 배터리 상태 명령 `0x07`, 설정 RAM 버퍼 하나(`BOARD_STORE_ONE_BUFFER`). 기판에서 유·무선 입력·전환·배터리 % 확인
+- 2026-11-16: SAYO_2B3 BLE 2단계 슬롯 3개, 블루투스 입력·재연결 수정, 페어링 지우기 `CMD_CLEAR_BONDS`(`0x08`), 키 5·6도 누를 때 입력(조합키 입력 억제 없앰)
+- 2026-11-17: 1.7.2 CH552 켤 때 USB 다시 잡기(장입 직후 코드 43), MK6K1N 빌드 대상을 MK6K1NL로 통합
 
 ## 빌드
 
@@ -185,11 +191,11 @@ powershell -ExecutionPolicy Bypass -File tools\build_fw.ps1
 
 ### 버전과 빌드 날짜
 
-- **버전**: `src/config.h`의 `FW_MAJOR`, `FW_MINOR`, `FW_PATCH`를 직접 고침(지금 `1.7.0`)
+- **버전**: `src/config.h`의 `FW_MAJOR`, `FW_MINOR`, `FW_PATCH`를 직접 고침(지금 `1.7.2`)
   - USB 장치 정보(bcdDevice)에도 같은 값이 들어감
 - **빌드 날짜**: `tools/build_fw.ps1`이 빌드 순간의 시각을 컴파일 옵션(`-DFW_BUILD_YEAR=2026` 등)으로 넘김
   - 컴파일러의 `__DATE__`를 안 쓰는 이유: Arduino는 바뀌지 않은 파일을 다시 컴파일하지 않아 예전 날짜가 남음
-- GUI 연결 막대 표시: `펌웨어 v1.7.0 (빌드 2026-11-07 12:44)` 형식
+- GUI 연결 막대 표시: `펌웨어 v1.7.2 (빌드 2026-11-17 12:44)` 형식(시각은 예)
 
 ### 크기
 
@@ -202,7 +208,7 @@ powershell -ExecutionPolicy Bypass -File tools\build_fw.ps1
 
 | 보드 | 코드 | 전역 변수 | 스택 | 비고 |
 |---|---|---|---|---|
-| MK6K1N | 8694바이트(60%) | 360바이트 | 126바이트 | 나누기 전 8610바이트 |
+| MK6K1N(옛 이름, 지금 MK6K1NL) | 8694바이트(60%) | 360바이트 | 126바이트 | 나누기 전 8610바이트 |
 | MK6K1NL | 8915바이트(62%) | 358바이트 | 120바이트 | 키별 LED 표시. 나누기 전 8795바이트 |
 
 - HAL 분리([코드 구조](#코드-구조))로 모듈 사이 호출이 늘어 84~120바이트 커짐
@@ -211,7 +217,7 @@ powershell -ExecutionPolicy Bypass -File tools\build_fw.ps1
 - 2026-11-17 (1.7.2): CH552 부팅 때 USB 재열거(USBInit 앞에서 풀업 끄고 50 ms 뒤 올림) → MK6K1N·MK6K1NL 각 +10바이트
 - 2026-11-17: MK6K1N 빌드 대상을 MK6K1NL로 통합(같은 기판). 위 이력의 MK6K1N 값은 옛 MK6K1N 빌드(LED 8자리)
 - 2026-11-07: "노브를 누른 채 꽂기" 진입 삭제 → MK6K1N 8,726, MK6K1NL 8,949바이트
-- 그 전 버전(MK6K1N 기준, 변화는 바로 아래 버전 대비):
+- 그 전 버전(MK6K1N(옛 이름, 지금 MK6K1NL) 기준, 변화는 바로 아래 버전 대비):
 
 | 버전 | 크기 | 변화 |
 |---|---|---|
@@ -231,7 +237,7 @@ powershell -ExecutionPolicy Bypass -File tools\build_fw.ps1
 | `mk6k1nl.h` | MK6K1NL: 6키 + 노브 (옛 이름 MK6K1N, PCB `ANXIN-K6-VT1-LED-V01`) | **키마다 1개**(체인 0~5 = 키 A~F). 누르는 동안 누른 키만 초록, 나머지는 꺼짐(평소 모두 파랑). 패턴 입력 중(전체 빨강)에는 누른 키만 잠깐 꺼짐 | [BOARD_MK6K1NL](../../docs/board/BOARD_MK6K1NL.md) |
 | `sayo_3x3.h` | SAYO_3X3: 9키 (CH32V203) | 키마다 RGB (색별 캐소드 + 키별 애노드) | [BOARD_SAYO_3X3](../../docs/board/BOARD_SAYO_3X3_RGB.md) |
 | `sayo_2x4.h` | SAYO_2X4: 8키 (CH32V203) | 키마다 RGB (9키와 같은 방식) | [BOARD_SAYO_2X4](../../docs/board/BOARD_SAYO_2X4_RGB.md) |
-| `sayo_2x6.h` | SAYO_2X6: 12키 (CH32V203, 기판 `2x6_RGB`) | 키마다 RGB (9키와 같은 방식) | [BOARD_SAYO_2X6_RGB](../../docs/board/BOARD_SAYO_2X6_RGB.md) (본 펌웨어 확인 중) |
+| `sayo_2x6.h` | SAYO_2X6: 12키 (CH32V203, 기판 `2x6_RGB`) | 키마다 RGB (9키와 같은 방식) | [BOARD_SAYO_2X6_RGB](../../docs/board/BOARD_SAYO_2X6_RGB.md) (본 펌웨어 키 입력·GUI 확인 전) |
 
 - **공통 기판 파일** `ch552_6k1n.h`: 칩·키/노브 수·행 수·핀·스위치 비트 표·핀 배치 검사(`#error`)를 한 곳에 둠(같은 기판의 다른 판이 생기면 같이 씀)
   - HAL 선택(`BOARD_HAL_CH55X`)도 여기서 정함
@@ -268,12 +274,12 @@ powershell -ExecutionPolicy Bypass -File tools\build_fw.ps1
 - CH32V203 보드: [사용 설명서 8장 "스크립트로 올리기"](../../docs/MANUAL.md#스크립트로-올리기)
 - CH573 보드(SAYO_2B3): `tools\flash.ps1 -Board sayo_2b3`, 자세히는 [CH573 빌드](#ch573-빌드-sayo_2b3)의 장입
 
-1. 저장소 폴더에서 실행
-2. **키 D를 누른 채** 키보드 연결
-3. 아래 명령 실행 (`build_fw.ps1`로 빌드한 경우)
+1. 저장소 폴더에서 아래 명령을 **먼저** 실행 (`build_fw.ps1`로 빌드한 경우). 업로더가 부트로더를 기다림
+2. **키 D를 누른 채** 키보드 연결 → 부트로더가 나타나는 즉시 업로드
+   - ROM 부트로더는 몇 초 뒤 앱으로 빠져나가므로 꽂은 뒤에 명령을 치면 늦음([TROUBLESHOOTING 2-1](../../docs/TROUBLESHOOTING.md#2-1-부트로더-진입-방법-정리-ch552-보드))
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools\flash.ps1 -Hex firmware\macro_keyboard\build\macro_keyboard.ino.hex
+powershell -ExecutionPolicy Bypass -File tools\flash.ps1 -Hex firmware\macro_keyboard\build\macro_keyboard-MK6K1NL.hex
 ```
 
 - Arduino IDE로 빌드했으면 `-Hex firmware\macro_keyboard\build\CH55xDuino.mcs51.ch552\macro_keyboard.ino.hex`
