@@ -1,6 +1,6 @@
 # macro_keyboard: 본 펌웨어 v1.7
 
-- 대상: [docs/BOARDS.md](../../docs/BOARDS.md)의 보드 전부 (CH552G: MK6K1NL / CH32V203: SAYO_3X3, SAYO_2X4, SAYO_2X6(본 펌웨어 키 입력·GUI 확인 전) / CH573F: SAYO_2B3(일부 확인, 키 5·6 입력·슬롯 3 등 확인 전)). 보드별 핀은 `docs/board/BOARD_<보드>.md`
+- 대상: [docs/BOARDS.md](../../docs/BOARDS.md)의 보드 전부 (CH552G: MK6K1NL / CH32V203: SAYO_3X3, SAYO_2X4, SAYO_2X6 / CH573F: SAYO_2B3(일부 확인, 키 5·6 입력·슬롯 3 등 확인 전)). 보드별 핀은 `docs/board/BOARD_<보드>.md`
 - 이 문서의 예시는 MK6K1NL 기준
 - 키·노브 동작마다 저장된 문자열(매크로)을 HID 키보드 입력으로 출력함
 - 요구사항: [docs/REQUIREMENTS.md](../../docs/REQUIREMENTS.md)
@@ -237,7 +237,7 @@ powershell -ExecutionPolicy Bypass -File tools\build_fw.ps1
 | `mk6k1nl.h` | MK6K1NL: 6키 + 노브 (옛 이름 MK6K1N, PCB `ANXIN-K6-VT1-LED-V01`) | **키마다 1개**(체인 0~5 = 키 A~F). 누르는 동안 누른 키만 초록, 나머지는 꺼짐(평소 모두 파랑). 패턴 입력 중(전체 빨강)에는 누른 키만 잠깐 꺼짐 | [BOARD_MK6K1NL](../../docs/board/BOARD_MK6K1NL.md) |
 | `sayo_3x3.h` | SAYO_3X3: 9키 (CH32V203) | 키마다 RGB (색별 캐소드 + 키별 애노드) | [BOARD_SAYO_3X3](../../docs/board/BOARD_SAYO_3X3_RGB.md) |
 | `sayo_2x4.h` | SAYO_2X4: 8키 (CH32V203) | 키마다 RGB (9키와 같은 방식) | [BOARD_SAYO_2X4](../../docs/board/BOARD_SAYO_2X4_RGB.md) |
-| `sayo_2x6.h` | SAYO_2X6: 12키 (CH32V203, 기판 `2x6_RGB`) | 키마다 RGB (9키와 같은 방식) | [BOARD_SAYO_2X6_RGB](../../docs/board/BOARD_SAYO_2X6_RGB.md) (본 펌웨어 키 입력·GUI 확인 전) |
+| `sayo_2x6.h` | SAYO_2X6: 12키 (CH32V203, 기판 `2x6_RGB`) | 키마다 RGB (9키와 같은 방식) | [BOARD_SAYO_2X6_RGB](../../docs/board/BOARD_SAYO_2X6_RGB.md) |
 
 - **공통 기판 파일** `ch552_6k1n.h`: 칩·키/노브 수·행 수·핀·스위치 비트 표·핀 배치 검사(`#error`)를 한 곳에 둠(같은 기판의 다른 판이 생기면 같이 씀)
   - HAL 선택(`BOARD_HAL_CH55X`)도 여기서 정함
