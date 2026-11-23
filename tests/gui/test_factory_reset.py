@@ -78,7 +78,7 @@ def assert_factory(w, board):
 def test_only_bluetooth_boards_have_the_ble_bit():
     for spec in boards.ALL_BOARDS:
         assert bool(spec.layout.features & p.BOARD_FEATURE_BLE) == spec.bluetooth, spec.name
-    assert SAYO_2B3.layout.features == 0x1E          # as the firmware's HELLO
+    assert SAYO_2B3.layout.features == 0x3E          # as the firmware's HELLO
 
 
 @pytest.mark.parametrize("spec", boards.BOARDS, ids=lambda s: s.name)

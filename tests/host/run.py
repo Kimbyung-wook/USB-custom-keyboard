@@ -5,6 +5,7 @@ Run from the repo root:  uv run python tests\\host\\run.py
 from __future__ import annotations
 
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -97,7 +98,7 @@ def test_board(header: Path) -> tuple[str, p.Board, int]:
     name = d["BOARD_NAME"].strip('"')
     layout = p.Board(keys=int(d["BOARD_KEYS"]), knobs=int(d["BOARD_KNOBS"]), rows=int(d["BOARD_ROWS"]),
                      name=name, chip_id=repo_facts.number(d["BOARD_CHIP_ID"]))
-    return name, layout, 4096 if d.get("BOARD_HAL_CH32V20X") == "1" else 128
+    return name, layout, 3584 if d.get("BOARD_HAL_CH32V20X") == "1" else 128
 
 
 # Power-up wheel turning around the keys: key numbers clockwise from key 1,
@@ -209,6 +210,131 @@ def check_ring(exe: Path, out: Path, blob: bytes, name: str, key_count: int) -> 
           len(re.findall(r"\bK\d+:", text[3])) > 0, True)  # the "w30" step
 
 
+NICK_READ, NICK_WRITE, NICK_COMMIT = 0x09, 0x0A, 0x0B
+
+
+def nick_blob(nicks: list[str]) -> bytes:
+    """The nickname area (1.7.3): a v1 blob with one slot per board slot (slot k
+    = the nickname of macro slot k), UTF-8, "" = no nickname."""
+    raws = [n.encode("utf-8") for n in nicks]
+    payload = b"".join(struct.pack("<H", len(r)) + r for r in raws)
+    return p.BLOB_MAGIC + struct.pack("<BBHH", p.BLOB_VERSION, len(raws),
+                                      len(payload), p.crc16_ccitt_false(payload)) + payload
+
+
+def nreq(cmd: int, seq: int, args: bytes) -> str:
+    """A NICK request: the command byte and seq, then READ/WRITE/COMMIT args."""
+    return (bytes([cmd, seq]) + args).hex()
+
+
+def macro_reqs(blob: bytes, seq: int) -> list[str]:
+    """WRITE chunks then COMMIT of a macro blob, as hex requests."""
+    rq = [p.encode_request(p.Cmd.WRITE, seq, p.write_args(o, blob[o:o + p.MAX_CHUNK])).hex()
+          for o in range(0, len(blob), p.MAX_CHUNK)]
+    rq.append(p.encode_request(p.Cmd.COMMIT, seq, p.commit_args(len(blob), p.crc16_ccitt_false(blob[8:]))).hex())
+    return rq
+
+
+def nick_reqs(blob: bytes, seq: int) -> list[str]:
+    """WRITE_NICK chunks then COMMIT_NICK of a nickname blob, as hex requests."""
+    rq = [nreq(NICK_WRITE, seq, p.write_args(o, blob[o:o + p.MAX_CHUNK]))
+          for o in range(0, len(blob), p.MAX_CHUNK)]
+    rq.append(nreq(NICK_COMMIT, seq, p.commit_args(len(blob), p.crc16_ccitt_false(blob[8:]))))
+    return rq
+
+
+def responses(exe: Path, out: Path, stored: bytes, reqs: list[str]) -> list:
+    return [p.decode_response(bytes.fromhex(line.split()[1]))
+            for line in run(exe, out, stored, extra=["proto"] + reqs) if line.startswith("res ")]
+
+
+def read_nick_all(nb_len: int, seq: int) -> list[str]:
+    return [nreq(NICK_READ, seq, p.read_args(o, min(p.MAX_CHUNK, nb_len - o)))
+            for o in range(0, nb_len, p.MAX_CHUNK)]
+
+
+def check_nicknames(exe: Path, out: Path, name: str, layout, old: bytes) -> None:
+    """Key nicknames (1.7.3): their own store area, carried by READ_NICK (0x09),
+    WRITE_NICK (0x0A), COMMIT_NICK (0x0B). The firmware keeps the bytes, refuses
+    them while locked, and wipes the area on a locked macro overwrite or
+    CLEAR_BONDS so a new owner cannot read the old key names. `old` is an
+    unlocked macro blob."""
+    sc = layout.slot_count
+    nb = nick_blob(["별명" if i == 0 else f"k{i}" if i == 1 else "" for i in range(sc)])
+    nreads = read_nick_all(len(nb), 7)
+
+    # 1) round-trip: write + commit + read back unchanged (device unlocked)
+    rr = responses(exe, out, old, nick_reqs(nb, 3) + nreads)
+    nchunks = len(nick_reqs(nb, 3)) - 1
+    check(f"{name}: nicknames commit and read back unchanged",
+          (all(r.status == 0 for r in rr),
+           b"".join(p.parse_read_result(r.result)[1] for r in rr[nchunks + 1:])[:len(nb)]),
+          (True, nb))
+
+    # 2) a blank area reads as empty (0xFF); the GUI treats that as no nicknames
+    rb = responses(exe, out, old, [nreq(NICK_READ, 1, p.read_args(0, 16))])
+    check(f"{name}: a blank nickname area reads as empty (0xFF)",
+          set(p.parse_read_result(rb[0].result)[1]), {0xFF})
+
+    # 3) all three refused while locked
+    locked = p.encode_blob([chr(ord("a") + i) for i in range(sc)], [0, 1], board=layout)
+    rl = responses(exe, out, locked, [nreq(NICK_READ, 1, p.read_args(0, 16)),
+                                      nreq(NICK_WRITE, 2, p.write_args(0, nb[:16])),
+                                      nreq(NICK_COMMIT, 3, p.commit_args(len(nb), 0))])
+    check(f"{name}: READ_NICK/WRITE_NICK/COMMIT_NICK refused while locked",
+          [r.status for r in rl], [7, 7, 7])
+
+    # 4) an unlocked macro save keeps the nicknames (so an old GUI is fine)
+    macro2 = p.encode_blob(["z"] + [chr(ord("a") + i) for i in range(1, sc)], board=layout)
+    rk = responses(exe, out, old, nick_reqs(nb, 1) + macro_reqs(macro2, 2) + read_nick_all(len(nb), 3))
+    check(f"{name}: an unlocked macro save keeps the nicknames",
+          b"".join(p.parse_read_result(r.result)[1] for r in rk[-len(nreads):])[:len(nb)], nb)
+
+    # 5) a locked macro overwrite wipes the nicknames (security). The device
+    # boots locked (pattern 2,3); unlock, set nicks, re-lock (the same "u23"
+    # entry re-locks an open board with a pattern), then overwrite the macros
+    # while locked -> wipe. Unlock and read: empty.
+    locked23 = p.encode_blob([chr(ord("a") + i) for i in range(sc)], [2, 3], board=layout)
+    lk2 = p.encode_blob([""] * sc, [2, 3], board=layout)
+    seq = (["u23"] + nick_reqs(nb, 1) + ["u23"] + macro_reqs(lk2, 3)
+           + ["u23"] + read_nick_all(len(nb), 4))
+    rw = responses(exe, out, locked23, seq)
+    check(f"{name}: a locked macro overwrite wipes the nicknames",
+          set(b"".join(p.parse_read_result(r.result)[1] for r in rw[-len(nreads):])[:len(nb)]), {0xFF})
+
+    # 6) a nickname write between macro chunks cancels the macro commit (BAD_ARG)
+    big = p.encode_blob(["x" * 70] + [""] * (sc - 1), board=layout)
+    rm = responses(exe, out, old, [p.encode_request(p.Cmd.WRITE, 1, p.write_args(0, big[:p.MAX_CHUNK])).hex(),
+                                   nreq(NICK_WRITE, 2, p.write_args(0, nb[:16])),
+                                   p.encode_request(p.Cmd.COMMIT, 3,
+                                                    p.commit_args(len(big), p.crc16_ccitt_false(big[8:]))).hex()])
+    check(f"{name}: a macro commit after a nickname write is refused (BAD_ARG)",
+          (rm[0].status, rm[1].status, rm[2].status), (0, 0, 2))
+
+    # 7) backward compatibility (CH32V203 only, chip 0x19): a device may already
+    # hold a macro blob from before 1.7.3, when the macro filled the whole 4 KB
+    # store. Such a blob now reaches past the 3584 B cap into the nickname area.
+    # The old macros are still read and typed (not rejected or truncated), but
+    # there are no names to read and COMMIT_NICK is refused with ST_TOO_BIG, which
+    # the GUI reads as "shrink the macros". "rawproto" writes the blob straight to
+    # the store, as the old firmware left it. (CH573's blob never exceeded its cap,
+    # so only CH32V203 can overlap.)
+    if layout.chip_id == 0x19:
+        n0 = 3900 - 8 - 2 * sc  # total 3900 B: over the 3584 cap, within the 4 KB store
+        oldbig = p.encode_blob(["x" * n0] + [""] * (sc - 1), board=layout)
+        reqs7 = [nreq(NICK_WRITE, 2, p.write_args(0, nb[:16])),    # stages a nick (stageKind 1)
+                 nreq(NICK_COMMIT, 3, p.commit_args(len(nb), 0)),  # refused: macro covers the area
+                 nreq(NICK_READ, 4, p.read_args(0, 16))]           # empty
+        out7 = run(exe, out, oldbig, extra=["rawproto"] + reqs7)
+        raw = next(ln for ln in out7 if ln.startswith("raw slot0 len"))
+        rr7 = [p.decode_response(bytes.fromhex(ln.split()[1])) for ln in out7 if ln.startswith("res ")]
+        check(f"{name}: an old macro over the cap is kept and read (slot 0 intact)",
+              raw, f"raw slot0 len {n0}")
+        check(f"{name}: an oversized macro refuses COMMIT_NICK (TOO_BIG) and reads empty",
+              (rr7[1].status, set(p.parse_read_result(rr7[2].result)[1])),
+              (int(p.Status.TOO_BIG), {0xFF}))
+
+
 def check_board(out: Path, name: str, header: Path | None = None) -> None:
     """HELLO, READ, WRITE, COMMIT through the firmware's protocol.c, parsed by
     gui.core.protocol and compared with gui.core.boards (or, for a test board,
@@ -221,7 +347,9 @@ def check_board(out: Path, name: str, header: Path | None = None) -> None:
         check(f"{name}: board file known to gui/core/boards.py", spec is not None, True)
         if spec is None:
             return
-        layout, capacity = spec.layout, 4096 if spec.hidboot else 128
+        # macro blob capacity (HELLO): CH32V203 3584 (512 B of its 4 KB store is
+        # the nickname area), CH573 2048, CH552 128
+        layout, capacity = spec.layout, {0x19: 3584, 0x73: 2048}.get(spec.layout.chip_id, 128)
     exe = build(out, name, header)
     letters = [chr(ord("a") + i) for i in range(layout.slot_count)]
     old = p.encode_blob(letters, board=layout)
@@ -272,6 +400,13 @@ def check_board(out: Path, name: str, header: Path | None = None) -> None:
     check(f"{name}: COMMIT reports a saved config", events[2 + len(chunks)], 2)  # PROTO_EVT_SAVED
     check(f"{name}: READ after COMMIT returns the new blob",
           b"".join(p.parse_read_result(r.result)[1] for r in res[3 + len(chunks):]), new)
+
+    # Key nicknames: on boards with the area (blob over 128 B, feature bit 0x20).
+    # The macro blobs above have no nickname commands, so an old GUI keeps working.
+    if capacity > 255 and board is not None:
+        check(f"{name}: HELLO advertises the nickname feature bit (0x20)",
+              bool(board.features & 0x20), True)
+        check_nicknames(exe, out, name, layout, old)
 
     blob = p.encode_blob(letters, board=layout)
     for i in range(layout.keys):
@@ -843,17 +978,18 @@ def main() -> int:
         lines = run(exe9, out, p.encode_blob(full))
         check("SAYO_3X3: 128-byte blob commits", lines[2], "commit status 0")
 
-        # CH32V203 capacity 4096: header 8 + 9 lengths 18 + 4070 chars
+        # CH32V203 macro capacity 3584 (512 B of the 4 KB store is nicknames):
+        # header 8 + 9 lengths 18 + 3558 chars
         def long_text(n: int) -> str:
             return "".join(chr(ord("a") + i % 26) for i in range(n))
-        big = p.encode_blob([long_text(4070)] + [""] * 8)
-        check("SAYO_3X3: largest blob is 4096 bytes", str(len(big)), "4096")
+        big = p.encode_blob([long_text(3558)] + [""] * 8)
+        check("SAYO_3X3: largest blob is 3584 bytes", str(len(big)), "3584")
         lines = run(exe9, out, big)
-        check("SAYO_3X3: 4096-byte blob commits", lines[2], "commit status 0")
-        check("SAYO_3X3: 4096-byte blob types 4070 chars",
-              str(len(slot_lines(lines)[0].split())), "4070")
-        lines = run(exe9, out, p.encode_blob([long_text(4071)] + [""] * 8))
-        check("SAYO_3X3: 4097-byte blob rejected (TOO_BIG)", lines[1],
+        check("SAYO_3X3: 3584-byte blob commits", lines[2], "commit status 0")
+        check("SAYO_3X3: 3584-byte blob types 3558 chars",
+              str(len(slot_lines(lines)[0].split())), "3558")
+        lines = run(exe9, out, p.encode_blob([long_text(3559)] + [""] * 8))
+        check("SAYO_3X3: 3585-byte blob rejected (TOO_BIG)", lines[1],
               f"write status {p.Status.TOO_BIG}")
         lines = run(exe9, out, p.encode_blob([long_text(300), "x" * 300] + list("cdefghi")))
         check("SAYO_3X3: 300-char slots commit", lines[2], "commit status 0")

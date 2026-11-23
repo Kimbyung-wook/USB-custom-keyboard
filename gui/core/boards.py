@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from . import chips
 from .protocol import (BOARD_FEATURE_AUTO_LOCK, BOARD_FEATURE_BATTERY, BOARD_FEATURE_BLE, BOARD_FEATURE_LOCK,
-                       BOARD_FEATURE_RGB_LED, Board)
+                       BOARD_FEATURE_NICKNAME, BOARD_FEATURE_RGB_LED, Board)
 
 # vnproch55x -c: the bootloader entry pin written with the firmware
 BOOT_P15 = 1        # P1.5 pull-down: hold the key on P1.5 while plugging in
@@ -125,7 +125,8 @@ BT_SLOT_LED_RULES = ("페어링 대기 = 빠르게 깜빡임(0.2초), 재연결 
 
 
 # features = the HELLO byte 5 the firmware sends: BOARD_FEATURES of the board file,
-# AUTO_LOCK added to lock boards, BATTERY / BLE from BOARD_BATTERY / BOARD_BLE
+# AUTO_LOCK added to lock boards, BATTERY / BLE from BOARD_BATTERY / BOARD_BLE,
+# NICKNAME on boards with a nickname area: CH32V203 (3584 + 512 B) and CH573
 # (firmware/macro_keyboard/src/core/protocol.c; tests/gui/test_consistency.py)
 BOARDS = (
     # CH552G, 6 keys + 1 knob, an LED under every key (tests/hw/mk6k1nl/test_mk6k1nl).
@@ -145,20 +146,24 @@ BOARDS = (
     # Without a knob, holding any key starts the lock pattern entry.
     BoardSpec("SAYO_3X3", "9키 (3x3), 노브 없음, 키별 RGB LED (CH32V203)",
               Board(keys=9, knobs=0, rows=3, name="SAYO_3X3", chip_id=0x19,
-                    features=BOARD_FEATURE_RGB_LED | BOARD_FEATURE_LOCK | BOARD_FEATURE_AUTO_LOCK),
+                    features=BOARD_FEATURE_RGB_LED | BOARD_FEATURE_LOCK | BOARD_FEATURE_AUTO_LOCK
+                    | BOARD_FEATURE_NICKNAME),
               boot_config=0, boot_key="7", hidboot=True,
               factory_boot="부트로더가 아직 없으면(공장 펌웨어 또는 처음) BOOT 브리지(BOOT1 아래 패드 2개)를 "
-                           r"이은 채 꽂고 PC에서 tools\flash.ps1 -Board sayo_3x3 -Full을 실행하세요 (wchisp)",
+                           "이은 채 꽂고 [처음 설치…]를 누르세요 (wchisp; 스크립트로는 "
+                           r"tools\flash.ps1 -Board sayo_3x3 -Full)",
               flash_text=r"tools\flash.ps1 -Board sayo_3x3 -Full",
               aliases=("3X3V_RGB",)),   # until firmware 1.7.0 and bootloader 1.0 (2026-11-08)
     # CH32V203C8U6, 8 keys (2 x 4), no knob, same scheme as SAYO_3X3; boot key 5
     # (bottom left, PA5; docs/board/BOARD_SAYO_2X4_RGB.md). Pins: firmware/macro_keyboard/src/boards/sayo_2x4.h
     BoardSpec("SAYO_2X4", "8키 (2x4), 노브 없음, 키별 RGB LED (CH32V203)",
               Board(keys=8, knobs=0, rows=2, name="SAYO_2X4", chip_id=0x19,
-                    features=BOARD_FEATURE_RGB_LED | BOARD_FEATURE_LOCK | BOARD_FEATURE_AUTO_LOCK),
+                    features=BOARD_FEATURE_RGB_LED | BOARD_FEATURE_LOCK | BOARD_FEATURE_AUTO_LOCK
+                    | BOARD_FEATURE_NICKNAME),
               boot_config=0, boot_key="5", hidboot=True,
               factory_boot="부트로더가 아직 없으면(공장 펌웨어 또는 처음) BOOT 브리지(BOOT1 아래 패드 2개)를 "
-                           r"이은 채 꽂고 PC에서 tools\flash.ps1 -Board sayo_2x4 -Full을 실행하세요 (wchisp)",
+                           "이은 채 꽂고 [처음 설치…]를 누르세요 (wchisp; 스크립트로는 "
+                           r"tools\flash.ps1 -Board sayo_2x4 -Full)",
               flash_text=r"tools\flash.ps1 -Board sayo_2x4 -Full",
               aliases=("2X4V_RGB",)),   # until firmware 1.7.0 and bootloader 1.0 (2026-11-08)
     # CH32V203C8U6, 12 keys (2 x 6), no knob, same scheme as SAYO_3X3; boot key 7
@@ -166,10 +171,12 @@ BOARDS = (
     # Pins: firmware/macro_keyboard/src/boards/sayo_2x6.h
     BoardSpec("SAYO_2X6", "12키 (2x6), 노브 없음, 키별 RGB LED (CH32V203)",
               Board(keys=12, knobs=0, rows=2, name="SAYO_2X6", chip_id=0x19,
-                    features=BOARD_FEATURE_RGB_LED | BOARD_FEATURE_LOCK | BOARD_FEATURE_AUTO_LOCK),
+                    features=BOARD_FEATURE_RGB_LED | BOARD_FEATURE_LOCK | BOARD_FEATURE_AUTO_LOCK
+                    | BOARD_FEATURE_NICKNAME),
               boot_config=0, boot_key="7", hidboot=True,
               factory_boot="부트로더가 아직 없으면(공장 펌웨어 또는 처음) BOOT 브리지를 "
-                           r"이은 채 꽂고 PC에서 tools\flash.ps1 -Board sayo_2x6 -Full을 실행하세요 (wchisp)",
+                           "이은 채 꽂고 [처음 설치…]를 누르세요 (wchisp; 스크립트로는 "
+                           r"tools\flash.ps1 -Board sayo_2x6 -Full)",
               flash_text=r"tools\flash.ps1 -Board sayo_2x6 -Full"),
     # CH573F, 6 keys (2 x 3), no knob, Bluetooth with a battery and power switch
     # SW1 (docs/board/BOARD_SAYO_2X3B_RGB.md). Our HID bootloader for CH573
@@ -179,9 +186,10 @@ BOARDS = (
     # Pins: firmware/macro_keyboard/src/hal/ch573/sayo_2b3.h. Settings over USB only
     BoardSpec("SAYO_2B3", "6키 (2x3), 노브 없음, 블루투스 (CH573)",
               Board(keys=6, knobs=0, rows=2, name="SAYO_2B3", chip_id=0x73,
-                    # HELLO 0x1E: the firmware adds AUTO_LOCK to lock boards, BATTERY from BOARD_BATTERY, BLE from BOARD_BLE
+                    # HELLO 0x3E: the firmware adds AUTO_LOCK to lock boards, BATTERY from BOARD_BATTERY, BLE from BOARD_BLE,
+                    # NICKNAME: this board has a nickname area
                     features=BOARD_FEATURE_LOCK | BOARD_FEATURE_BATTERY | BOARD_FEATURE_AUTO_LOCK
-                    | BOARD_FEATURE_BLE),
+                    | BOARD_FEATURE_BLE | BOARD_FEATURE_NICKNAME),
               boot_config=0, boot_key="4", hidboot=True, power_switch="SW1", bluetooth=True,
               boot_led="L5 빨강 LED가 깜빡입니다",
               # Status LEDs on the side, slot 1/2/3 = L8/L7/L6 like keys 1/2/3
@@ -192,9 +200,9 @@ BOARDS = (
                     ("L5 빨강", "배터리(낮음). 업데이트 모드에서는 깜빡임")),
               # The ROM bootloader leaves after about 6-15 s without traffic: start
               # flash.ps1 first (it waits for the chip), then enter
-              factory_boot="부트로더가 아직 없으면(공장 펌웨어 또는 처음) PC에서 먼저 "
-                           r"tools\flash.ps1 -Board sayo_2b3 -Full을 실행하고, 안내가 나오면 SW1을 끄고 "
-                           "USB를 꽂은 채 PB22를 GND에 대고 SW1을 켠 뒤 바로 Enter를 누르세요. "
+              factory_boot="부트로더가 아직 없으면(공장 펌웨어 또는 처음) [처음 설치…]에서 동의한 뒤 SW1을 끄고 "
+                           "USB를 꽂은 채 PB22를 GND에 대고 SW1을 켜고 바로 [설치 시작]을 누르세요 "
+                           r"(스크립트로는 tools\flash.ps1 -Board sayo_2b3 -Full). "
                            "ROM 부트로더는 통신이 없으면 6~15초 뒤 빠져나갑니다 (wchisp, docs/BOOTLOADER_CH573.md)",
               flash_text=r"tools\flash.ps1 -Board sayo_2b3 -Full",
               aliases=("BT_2X3",)),   # CH573 bootloader before the rename (2026-11-13)
@@ -217,7 +225,7 @@ PREPARING = (
     # HELLO chip ID not decided yet (0: "unknown")
     BoardSpec("JUZH_3B4", "12키 (3x4) + 노브 2개, 블루투스 (AC6321A)" + ON_HOLD_TEXT,
               Board(keys=12, knobs=2, rows=3, name="JUZH_3B4", chip_id=0,
-                    # HELLO 0x1E like SAYO_2B3 (hal/ac6321a/juzh_3b4.h: BOARD_BATTERY 1, BOARD_BLE = MK_BLE, 1 by default)
+                    # HELLO 0x1E (hal/ac6321a/juzh_3b4.h: BOARD_BATTERY 1, BOARD_BLE = MK_BLE, 1 by default); no nickname area
                     features=BOARD_FEATURE_LOCK | BOARD_FEATURE_BATTERY | BOARD_FEATURE_AUTO_LOCK
                     | BOARD_FEATURE_BLE),
               boot_config=0, jieli=True, bluetooth=True, chip_text="AC6321A", knob_column=True, knob_leds=3, rotatable=True,

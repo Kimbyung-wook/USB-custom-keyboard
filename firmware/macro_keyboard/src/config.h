@@ -6,7 +6,7 @@
 // Firmware version reported by HELLO and the USB device descriptor
 #define FW_MAJOR 1
 #define FW_MINOR 7
-#define FW_PATCH 2
+#define FW_PATCH 3
 
 // Build date reported by HELLO, passed in by tools/build_fw.ps1
 // (-DFW_BUILD_YEAR=2026 ...). It stays 0 ("no date") in other builds such
@@ -41,6 +41,7 @@
 #define BOARD_FEATURE_BATTERY 0x04 // CMD_BATTERY answers (set from BOARD_BATTERY, 1.7)
 #define BOARD_FEATURE_AUTO_LOCK 0x08 // settings slot: auto-lock minutes (1.4.0)
 #define BOARD_FEATURE_BLE 0x10 // BLE board: CMD_CLEAR_BONDS clears pairing (set from BOARD_BLE)
+#define BOARD_FEATURE_NICKNAME 0x20 // key nicknames in their own store area (CH32V203/CH573, 1.7.3)
 // CH55xduino pin numbers are port * 10 + bit
 #define PIN_PORT(p) ((p) / 10)
 #define PIN_BIT(p) (1 << ((p) % 10))
@@ -109,17 +110,45 @@ typedef char board_name_fits[sizeof(BOARD_NAME) <= 9 ? 1 : -1];
 // - CH32V203C8 (flash 64 KB, RAM 20 KB): the last 4 KB of code flash
 //   (16 pages of 256 B at 0x0800F000). RAM holds 3 copies (storage blob/stage,
 //   HAL shadow) = 12 KB. Makefile.ch32v203 passes the same STORE_SIZE.
+// BLOB_CAPACITY is the macro blob's size (HELLO bytes 7-8). The flash store the
+// HAL keeps is STORE_CAPACITY = BLOB_CAPACITY + NICK_CAPACITY: the macro blob
+// first, then the key-nickname area (1.7.3) on boards with room (not the 128 B
+// CH552). CH32V203's store is the last STORE_CAPACITY bytes of flash (4096: the
+// 3584 B macro blob was reduced from 4096 to fit the 512 B nickname area; the
+// bootloader keeps this whole region). The Makefiles pass BLOB_CAPACITY.
 #ifndef BLOB_CAPACITY
 #if BOARD_HAL_CH32V20X
-#define BLOB_CAPACITY 4096
+#define BLOB_CAPACITY 3584
 #else
 #define BLOB_CAPACITY 128
 #endif
 #endif
+// Key nicknames live in their own store area, read/written by the NICK commands
+// (docs/PROTOCOL.md). Only the HALs that keep that area: CH32V203 and CH573.
+// Not the 128 B CH552, and not AC6321A (JUZH_3B4), whose HAL has no store area.
+// The GUI (gui/core/boards.py, hello_features) matches this exact condition.
+#if BOARD_HAL_CH32V20X || BOARD_HAL_CH573
+#define NICK_CAPACITY 512 // SLOT_COUNT * (2 + NICKNAME_MAX) <= 512 (12 keys, 24 B)
+#else
+#define NICK_CAPACITY 0
+#endif
+#define STORE_CAPACITY (BLOB_CAPACITY + NICK_CAPACITY) // the whole flash store
 #define BLOB_HEADER_SIZE 8
 
-// Position/length inside the blob: 8-bit keeps the CH552 code short
-#if BLOB_CAPACITY > 255
+// The staging / working buffer holds the macro blob being read or written. It
+// must be big enough to read an old (pre-1.7.3) macro blob that filled the
+// whole store before the nickname area was carved out of it: on CH32V203 that
+// is the full 4 KB store. Elsewhere the macro blob never exceeds BLOB_CAPACITY
+// (CH573's blob was always 2048; CH552's store is 128). The nickname area is
+// reached through the HAL store, not this buffer, so it adds nothing here.
+#if BOARD_HAL_CH32V20X
+#define STAGE_CAPACITY STORE_CAPACITY
+#else
+#define STAGE_CAPACITY BLOB_CAPACITY
+#endif
+
+// Position/length inside the store: 8-bit keeps the CH552 code short
+#if STORE_CAPACITY > 255
 typedef uint16_t blob_pos_t;
 #else
 typedef uint8_t blob_pos_t;

@@ -24,7 +24,8 @@ BOARD := SAYO_2B3
 DEMO ?= 0
 DIAG ?= 0 # BLE input diagnostic: keys show the HID send state on the LEDs
 SLOT_ADDR ?= 1 # 0 = A/B test: chip MAC (BLE_MAC=FALSE), no per-slot address
-# Config store in Data-Flash (RAM: one copy in storage.c, BOARD_STORE_ONE_BUFFER)
+# Macro blob in Data-Flash (RAM: one copy in storage.c, BOARD_STORE_ONE_BUFFER);
+# the key-nickname area follows it (config.h STORE_CAPACITY = + NICK_CAPACITY).
 STORE_SIZE := 2048
 # BLE stack heap (SDK config.h BLE_MEMHEAP_SIZE, 6 KB there; the library wants
 # 4 KB at least). 5 KB: one link only, and the 18 KB of RAM is nearly full

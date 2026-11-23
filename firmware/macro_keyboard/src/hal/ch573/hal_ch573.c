@@ -44,7 +44,7 @@ hal_sw_t hal_switches(void) {
   return sw;
 }
 
-// ---- config storage: Data-Flash 0 .. BLOB_CAPACITY, one 256-byte page in RAM ----
+// ---- config storage: Data-Flash 0 .. STORE_CAPACITY, one 256-byte page in RAM ----
 // RAM is short with the BLE stack, so there is no copy of the whole blob:
 // reads and writes go through one cached page, written back (erase + write +
 // check) when another page is needed or at hal_store_flush(). storage.c
@@ -53,8 +53,8 @@ hal_sw_t hal_switches(void) {
 // Erased Data-Flash reads 0xFF: storage.c sees an invalid blob, uses defaults.
 #define STORE_ADDR 0
 #define STORE_PAGE EEPROM_PAGE_SIZE // 256 B: erase and write unit used here
-#if BLOB_CAPACITY % 256 || STORE_ADDR + BLOB_CAPACITY > 0x7000
-#error BLOB_CAPACITY: whole 256-byte pages below the BLE area
+#if STORE_CAPACITY % 256 || STORE_ADDR + STORE_CAPACITY > 0x7000
+#error STORE_CAPACITY: whole 256-byte pages below the BLE area
 #endif
 static __attribute__((aligned(4))) uint8_t pageBuf[STORE_PAGE];
 static __attribute__((aligned(4))) uint8_t checkBuf[16];

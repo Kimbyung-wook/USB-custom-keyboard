@@ -125,22 +125,32 @@ class DeviceClient:
         self.info = info
         return info
 
-    def read_range(self, offset: int, length: int) -> bytes:
+    def read_range(self, offset: int, length: int, cmd: int = p.Cmd.READ) -> bytes:
         out = bytearray()
         while len(out) < length:
             n = min(p.MAX_CHUNK, length - len(out))
             pos = offset + len(out)
-            resp = self._request(p.Cmd.READ, p.read_args(pos, n))
+            resp = self._request(cmd, p.read_args(pos, n))
             got_off, data = p.parse_read_result(resp.result)
             if got_off != pos or not data:
-                raise DeviceError(f"READ 응답이 올바르지 않습니다 (오프셋 {got_off}, 길이 {len(data)})")
+                raise DeviceError(f"{p.Cmd(cmd).name} 응답이 올바르지 않습니다 (오프셋 {got_off}, 길이 {len(data)})")
             out += data
         return bytes(out[:length])
 
-    def read_blob(self, progress: Progress | None = None) -> bytes:
-        """Read the stored blob; for an invalid header only the first chunk."""
-        cap = self._require_info().capacity
-        first = self.read_range(0, min(p.MAX_CHUNK, cap))
+    def read_blob(self, progress: Progress | None = None, cmd: int = p.Cmd.READ,
+                  capacity: int | None = None) -> bytes:
+        """Read the stored blob (config, or the nickname area with READ_NICK);
+        for an invalid header only the first chunk."""
+        info = self._require_info()
+        if capacity is not None:
+            cap = capacity
+        elif info.supports_nicknames:
+            # A config from older firmware may reach into the nickname area
+            # (CH32V203 4096 -> 3584 B); READ goes that far (firmware 1.7.3)
+            cap = info.capacity + p.NICK_CAPACITY
+        else:
+            cap = info.capacity
+        first = self.read_range(0, min(p.MAX_CHUNK, cap), cmd)
         try:
             total = p.parse_blob_header(first).total_len
         except p.BlobError:
@@ -151,7 +161,7 @@ class DeviceClient:
         while len(blob) < total:
             if progress:
                 progress(len(blob), total)
-            blob += self.read_range(len(blob), min(p.MAX_CHUNK, total - len(blob)))
+            blob += self.read_range(len(blob), min(p.MAX_CHUNK, total - len(blob)), cmd)
         if progress:
             progress(total, total)
         return bytes(blob[:total])
@@ -190,6 +200,37 @@ class DeviceClient:
         if progress:
             progress(len(blob), len(blob))
         return len(blob)
+
+    # Nickname area (BOARD_FEATURE_NICKNAME): READ_NICK / WRITE_NICK / COMMIT_NICK,
+    # the same chunks and CRC as the config. All three answer LOCKED while locked.
+    def _require_nicknames(self) -> p.HelloInfo:
+        info = self._require_info()
+        if not info.supports_nicknames:
+            raise DeviceError("이 펌웨어는 키 별명을 지원하지 않습니다")
+        return info
+
+    def read_nicknames(self) -> list[str]:
+        """One nickname per slot ("" = none; blank or damaged area = none)."""
+        info = self._require_nicknames()
+        cap = p.nick_blob_max(info.board)
+        return p.decode_nick_blob(self.read_blob(cmd=p.Cmd.READ_NICK, capacity=cap), info.board)
+
+    def write_nicknames(self, names: list[str]) -> None:
+        """WRITE_NICK the nickname area in chunks, then COMMIT_NICK."""
+        info = self._require_nicknames()
+        for i, name in enumerate(names):
+            if p.nickname_bytes(name) > p.NICKNAME_MAX_BYTES:
+                raise DeviceError(f"{info.board.slot_label(i)} 별명이 "
+                                  f"{p.NICKNAME_MAX_BYTES}바이트를 넘습니다")
+        try:
+            blob = p.encode_nick_blob(list(names), info.board)
+        except p.BlobError as e:
+            raise DeviceError(f"별명을 만들 수 없습니다: {e}") from e
+        for offset in range(0, len(blob), p.MAX_CHUNK):
+            self._request(p.Cmd.WRITE_NICK, p.write_args(offset, blob[offset:offset + p.MAX_CHUNK]))
+        crc = p.crc16_ccitt_false(blob[p.BLOB_HEADER_SIZE:])
+        self._request(p.Cmd.COMMIT_NICK, p.commit_args(len(blob), crc),
+                      timeout_ms=self.commit_timeout_ms)
 
     def test(self, slot: int) -> None:
         if not 0 <= slot < self._require_info().board.slot_count:

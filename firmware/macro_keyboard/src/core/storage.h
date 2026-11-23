@@ -29,6 +29,16 @@ uint8_t storage_stage_write(__data uint16_t offset, __data uint8_t len,
                             __xdata uint8_t *data);
 uint8_t storage_commit(__data uint16_t totalLen, __data uint16_t crc);
 
+#if NICK_CAPACITY
+// Key nicknames: their own store area (GUI labels; the firmware only keeps the
+// bytes). READ_NICK/WRITE_NICK/COMMIT_NICK, same shape as READ/WRITE/COMMIT.
+uint8_t storage_nick_read_byte(__data blob_pos_t addr); // addr 0 .. NICK_CAPACITY-1
+uint8_t storage_nick_stage_write(__data uint16_t offset, __data uint8_t len,
+                                 __xdata uint8_t *data);
+uint8_t storage_nick_commit(__data uint16_t totalLen, __data uint16_t crc);
+void storage_nick_wipe(void); // erase to all-empty (locked macro overwrite, CLEAR_BONDS)
+#endif
+
 uint16_t crc16_ccitt(__xdata uint8_t *data, __data uint16_t len);
 
 #endif

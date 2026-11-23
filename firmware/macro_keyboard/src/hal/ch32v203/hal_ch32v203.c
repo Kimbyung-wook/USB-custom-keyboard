@@ -261,19 +261,19 @@ void hal_led_key_rgb(uint8_t key, uint8_t r, uint8_t g, uint8_t b) {
 static void ledInit(void) {}
 #endif // BOARD_LED_PINS
 
-// ---- config storage: last BLOB_CAPACITY bytes of flash, RAM shadow ----
+// ---- config storage: last STORE_CAPACITY bytes of flash, RAM shadow ----
 // Erased flash reads 0xE339E339 (not 0xFF): storage.c sees an invalid blob and
 // uses the defaults. The Makefile keeps the image below STORE_BASE.
 #define FLASH_END 0x08010000u // CH32V203C8: 64 KB code flash
 #define PAGE_SIZE 256u        // fast erase/program page
 #define STORE_BASE BOOT_STORE_ADDR // boot_layout.h, shared with the bootloader
-#if BOOT_STORE_ADDR + BLOB_CAPACITY != FLASH_END
-#error the config store must fill the flash end (BLOB_CAPACITY, boot_layout.h)
+#if BOOT_STORE_ADDR + STORE_CAPACITY != FLASH_END
+#error the config store must fill the flash end (STORE_CAPACITY, boot_layout.h)
 #endif
-#if BLOB_CAPACITY % 256
-#error BLOB_CAPACITY must be whole 256-byte pages
+#if STORE_CAPACITY % 256
+#error STORE_CAPACITY must be whole 256-byte pages
 #endif
-static uint32_t shadow32[BLOB_CAPACITY / 4]; // word aligned for page programming
+static uint32_t shadow32[STORE_CAPACITY / 4]; // word aligned for page programming
 #define shadow ((uint8_t *)shadow32)
 
 uint8_t hal_store_read(blob_pos_t addr) { return shadow[addr]; }
@@ -281,7 +281,7 @@ void hal_store_write(blob_pos_t addr, uint8_t value) { shadow[addr] = value; }
 
 uint8_t hal_store_flush(void) {
   // Rewrite only the pages that changed (fewer erase cycles, shorter pause)
-  for (uint32_t off = 0; off < BLOB_CAPACITY; off += PAGE_SIZE) {
+  for (uint32_t off = 0; off < STORE_CAPACITY; off += PAGE_SIZE) {
     uint32_t addr = STORE_BASE + off;
     if (memcmp(shadow + off, (const void *)addr, PAGE_SIZE) == 0) {
       continue;
@@ -295,11 +295,11 @@ uint8_t hal_store_flush(void) {
     FLASH_Lock_Fast();
     __enable_irq();
   }
-  if (memcmp(shadow, (const void *)STORE_BASE, BLOB_CAPACITY) == 0) {
+  if (memcmp(shadow, (const void *)STORE_BASE, STORE_CAPACITY) == 0) {
     return 1;
   }
   // Failed: make the shadow match what the next boot will read
-  memcpy(shadow, (const void *)STORE_BASE, BLOB_CAPACITY);
+  memcpy(shadow, (const void *)STORE_BASE, STORE_CAPACITY);
   return 0;
 }
 
@@ -363,7 +363,7 @@ void hal_init(void) {
   for (uint8_t i = 0; i < BOARD_KEYS; i++) {
     pinMode(keyPins[i][0], keyPins[i][1], GPIO_Mode_IPU);
   }
-  memcpy(shadow, (const void *)STORE_BASE, BLOB_CAPACITY);
+  memcpy(shadow, (const void *)STORE_BASE, STORE_CAPACITY);
   ledInit();
 }
 

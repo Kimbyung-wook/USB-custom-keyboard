@@ -19,7 +19,7 @@
 
 - 표는 `tools/gen_docs.py`가 `gui/core/boards.py`에서 만듦
 - 칩: CH552 = CH552G, CH32V203 = CH32V203C8U6
-- 저장 용량(문자열 합계 최대): MK6K1NL 128바이트(102자), SAYO_3X3 4096바이트(4070자), SAYO_2X4 4096바이트(4072자), SAYO_2X6 4096바이트(4064자), SAYO_2B3 2048바이트(2028자)
+- 저장 용량(문자열 합계 최대): MK6K1NL 128바이트(102자), SAYO_3X3 3584바이트(3558자), SAYO_2X4 3584바이트(3560자), SAYO_2X6 3584바이트(3552자), SAYO_2B3 2048바이트(2028자). 노브 없는 4개는 따로 키 별명 512바이트(펌웨어 1.7.3, CH32V203은 1.7.2까지 4096바이트)
 - RGB 보드의 LED: 색별 음극(캐소드) 묶음 + 키별 양극(애노드)
 - 세부 문서: [MK6K1NL](board/BOARD_MK6K1NL.md)(옛 이름 MK6K1N), [SAYO_3X3](board/BOARD_SAYO_3X3_RGB.md), [SAYO_2X4](board/BOARD_SAYO_2X4_RGB.md), [SAYO_2X6](board/BOARD_SAYO_2X6_RGB.md)(본 펌웨어 확인 중), [SAYO_2B3](board/BOARD_SAYO_2X3B_RGB.md)
 
@@ -109,3 +109,4 @@
 - 2026-11-15: 이름 확정 JUZH_3B4
 - 2026-11-17: MK6K1N·MK6K1NL을 MK6K1NL 하나로(옛 이름은 별칭)
 - 2026-11-20: 키 배치 그림에 SAYO_2X6·SAYO_2B3 추가
+- 2026-11-23: 저장 용량을 1.7.3 값으로(CH32V203 3584바이트, 키 별명 512바이트)

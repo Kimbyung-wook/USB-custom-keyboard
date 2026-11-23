@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QFont, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
-    QButtonGroup, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QMenu,
+    QButtonGroup, QFrame, QGridLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QMenu,
     QMessageBox, QPlainTextEdit, QPushButton, QSizePolicy, QSpinBox, QTextEdit, QToolButton,
     QVBoxLayout, QWidget,
 )
@@ -69,6 +69,9 @@ class WrapLabel(QLabel):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self._fit()
+
+
+NICKNAME_PREVIEW = 10      # characters of a nickname on a key button (all of it in the tooltip)
 
 
 def _preview(text: str, limit: int = 12) -> str:
@@ -240,18 +243,20 @@ class DeviceView(QFrame):
     def select(self, slot: int) -> None:
         self.buttons[slot].setChecked(True)
 
-    def update_slot(self, slot: int, text: str, modified: bool, has_error: bool) -> None:
+    def update_slot(self, slot: int, text: str, modified: bool, has_error: bool,
+                    nickname: str = "") -> None:
         knob = self.board.knob_of(slot)
         if knob is None:
-            name = self.board.key_name(slot)
+            # The key name is the default nickname; a long one ends in "…"
+            name = _preview(nickname, NICKNAME_PREVIEW) if nickname else self.board.key_name(slot)
         else:
             name = f"{p.KNOB_SYMBOLS[knob[1]]} {self.KNOB_SHORT[knob[1]]}"
-        mark = " *" if modified else ""
+        mark = "* " if modified else ""
         preview = _preview(text) if text else "(비어 있음)"
         length = macro.stored_length(text)  # bytes it takes in the device, macro text included
         btn = self.buttons[slot]
-        btn.setText(f"{name}{mark} · {length}자\n{preview}")
-        btn.setToolTip(f"{self.board.slot_label(slot)} · {length}자"
+        btn.setText(f"{mark}{name} · {length}자\n{preview}")
+        btn.setToolTip(f"{self.board.slot_label(slot)}{f' · 별명 {nickname}' if nickname else ''} · {length}자"
                        f"{' (저장 안 됨)' if modified else ''}")
         font = btn.font()
         font.setBold(modified)
@@ -264,6 +269,7 @@ class MacroEditor(QGroupBox):
     The box title names the slot being edited."""
 
     textEdited = Signal(str)
+    nicknameEdited = Signal(str)
 
     INSERTS = ["{ENTER}", "{TAB}", "{ESC}", "{BS}", "{DELAY:100}", "{{", "}}"]
     COMBOS = ["{CTRL+C}", "{CTRL+V}", "{CTRL+X}", "{CTRL+Z}", "{CTRL+A}", "{CTRL+S}",
@@ -297,7 +303,23 @@ class MacroEditor(QGroupBox):
         self.status = WrapLabel()
         self.status.setTextInteractionFlags(Qt.TextSelectableByMouse)
 
+        # Nickname: a label for this GUI only, kept on the keyboard (boards
+        # with the nickname bit); the key types the same either way.
+        self.nickname_limit = p.NICKNAME_MAX_BYTES
+        self.nickname_row = QWidget()
+        nick = QHBoxLayout(self.nickname_row)
+        nick.setContentsMargins(0, 0, 0, 0)
+        nick.addWidget(QLabel("별명:"))
+        self.nickname_edit = QLineEdit()
+        self.nickname_edit.setToolTip("화면에만 보이는 이름입니다. 키가 입력하는 글자는 그대로입니다.\n"
+                                      "비우면 기본 이름(키 이름)으로 돌아갑니다.")
+        self.nickname_edit.textEdited.connect(self._on_nickname_edited)
+        nick.addWidget(self.nickname_edit, 1)
+        self.nickname_count = QLabel()
+        nick.addWidget(self.nickname_count)
+
         lay = QVBoxLayout(self)
+        lay.addWidget(self.nickname_row)
         lay.addLayout(tools)
         lay.addWidget(self.edit, 1)
         lay.addWidget(self.status)
@@ -328,6 +350,37 @@ class MacroEditor(QGroupBox):
 
     def text(self) -> str:
         return self.edit.toPlainText()
+
+    # ---------------------------------------------------------- nickname
+    def set_nickname(self, text: str, default: str = "") -> None:
+        """default: the key name, shown grey while the field is empty."""
+        self.nickname_edit.setText(text)
+        self.nickname_edit.setPlaceholderText(default)
+        self._count_nickname()
+
+    def nickname(self) -> str:
+        return self.nickname_edit.text()
+
+    def set_nickname_visible(self, on: bool, limit: int = p.NICKNAME_MAX_BYTES) -> None:
+        self.nickname_limit = limit
+        self.nickname_row.setVisible(on)
+        self._count_nickname()
+
+    def _count_nickname(self) -> None:
+        used = p.nickname_bytes(self.nickname())
+        self.nickname_count.setText(f"{used}/{self.nickname_limit}바이트")
+
+    def _on_nickname_edited(self, text: str) -> None:
+        fitted = p.fit_nickname(text, self.nickname_limit)
+        if fitted != text:      # past the limit (or a pasted control character): refuse the rest
+            pos = min(self.nickname_edit.cursorPosition(), len(fitted))
+            self.nickname_edit.setText(fitted)
+            self.nickname_edit.setCursorPosition(pos)
+            self.nickname_count.setStyleSheet("color: #c62828;")
+        else:
+            self.nickname_count.setStyleSheet("")
+        self._count_nickname()
+        self.nicknameEdited.emit(fitted)
 
     def insert(self, snippet: str) -> None:
         self.edit.insertPlainText(snippet)

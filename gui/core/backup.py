@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import protocol as p
@@ -15,15 +16,30 @@ class BackupError(ValueError):
     pass
 
 
-def to_json(slots: list[str], board: p.Board = p.DEFAULT_BOARD) -> str:
+@dataclass
+class Backup:
+    """What a backup file gives for one board. nicknames is None when the file
+    has none (older files, or boards without nicknames)."""
+    slots: list[str]
+    nicknames: list[str] | None = None
+    skipped: list[str] = field(default_factory=list)
+
+
+def to_json(slots: list[str], board: p.Board = p.DEFAULT_BOARD,
+            nicknames: list[str] | None = None) -> str:
+    """nicknames None: no "nickname" keys (boards without nicknames)."""
+    entries = []
+    for i, text in enumerate(slots):
+        entry = {"slot": i, "key": board.slot_name(i), "label": board.slot_label(i)}
+        if nicknames is not None:
+            entry["nickname"] = nicknames[i] if i < len(nicknames) else ""
+        entry["macro"] = text
+        entries.append(entry)
     doc = {
         "format": FORMAT_NAME,
         "version": FORMAT_VERSION,
         "board": {"name": board.name, "keys": board.keys, "knobs": board.knobs},
-        "slots": [
-            {"slot": i, "key": board.slot_name(i), "label": board.slot_label(i), "macro": text}
-            for i, text in enumerate(slots)
-        ],
+        "slots": entries,
     }
     return json.dumps(doc, ensure_ascii=False, indent=2) + "\n"
 
@@ -33,7 +49,14 @@ def from_json(text: str, board: p.Board = p.DEFAULT_BOARD) -> list[str]:
 
 
 def read_json(text: str, board: p.Board = p.DEFAULT_BOARD) -> tuple[list[str], list[str]]:
-    """Slots for this board, and the keys of entries it has no slot for.
+    """Slots for this board, and the keys of entries it has no slot for."""
+    b = read_backup(text, board)
+    return b.slots, b.skipped
+
+
+def read_backup(text: str, board: p.Board = p.DEFAULT_BOARD) -> Backup:
+    """Slots (and nicknames, when the file has them) for this board, and the
+    keys of entries it has no slot for.
 
     Entries are matched by their "key" name (A, B, …, CW, CCW, PRESS), so a
     backup of another keyboard keeps whatever slots both have. Files without
@@ -52,6 +75,8 @@ def read_json(text: str, board: p.Board = p.DEFAULT_BOARD) -> tuple[list[str], l
         raise BackupError("slots 목록이 없습니다")
     names = board.slot_names
     slots = [""] * board.slot_count
+    nicknames = [""] * board.slot_count
+    has_nicknames = False
     skipped: list[str] = []
     for pos, entry in enumerate(entries):
         if not isinstance(entry, dict) or not isinstance(entry.get("macro"), str):
@@ -70,17 +95,29 @@ def read_json(text: str, board: p.Board = p.DEFAULT_BOARD) -> tuple[list[str], l
                 skipped.append(f"#{idx}")
                 continue
         slots[idx] = normalize_newlines(entry["macro"])
-    return slots, skipped
+        if "nickname" in entry:
+            nick = entry["nickname"]
+            if not isinstance(nick, str):
+                raise BackupError(f"slots[{pos}]의 nickname이 문자열이 아닙니다")
+            nicknames[idx] = p.clean_nickname(nick)
+            has_nicknames = True
+    return Backup(slots, nicknames if has_nicknames else None, skipped)
 
 
-def save(path: str | Path, slots: list[str], board: p.Board = p.DEFAULT_BOARD) -> None:
-    Path(path).write_text(to_json(slots, board), encoding="utf-8")
+def save(path: str | Path, slots: list[str], board: p.Board = p.DEFAULT_BOARD,
+         nicknames: list[str] | None = None) -> None:
+    Path(path).write_text(to_json(slots, board, nicknames), encoding="utf-8")
 
 
 def load(path: str | Path, board: p.Board = p.DEFAULT_BOARD) -> tuple[list[str], list[str]]:
     """Slots and skipped keys, as read_json."""
+    b = load_backup(path, board)
+    return b.slots, b.skipped
+
+
+def load_backup(path: str | Path, board: p.Board = p.DEFAULT_BOARD) -> Backup:
     try:
         text = Path(path).read_text(encoding="utf-8-sig")
     except OSError as e:
         raise BackupError(f"파일을 읽을 수 없습니다: {e}") from e
-    return read_json(text, board)
+    return read_backup(text, board)

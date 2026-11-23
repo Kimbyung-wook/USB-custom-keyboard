@@ -111,7 +111,7 @@ LED 음극 (Low = 켜짐, 묶음마다 공통)
 
 - 보드 파일: `firmware/macro_keyboard/src/boards/sayo_2x4.h`
 - 빌드: `tools\build_fw.ps1 -Board sayo_2x4` → 앱 `macro_keyboard-SAYO_2X4.bin`, 전체 이미지 `full-SAYO_2X4.bin`(`flash.ps1`은 안 씀)
-- 슬롯 8개: 키 1~8. 문자열 합계 최대 4072자
+- 슬롯 8개: 키 1~8. 문자열 합계 최대 3560자(펌웨어 1.7.3, 1.7.2까지 4072자). 키 별명 따로 512바이트
 - 잠금·LED·저장: 9키와 같음 ([BOARD_SAYO_3X3_RGB.md 6절](BOARD_SAYO_3X3_RGB.md#6-본-펌웨어에서의-동작)). 누르는 동안 누른 키만 초록, 나머지는 꺼짐
 
 **이력**

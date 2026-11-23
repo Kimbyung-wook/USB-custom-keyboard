@@ -16,6 +16,12 @@
 #define CMD_CLEAR_BONDS 0x08 // BLE boards only (others: ST_BAD_CMD): erase all
                              // pairing (SNV bonds, slot hosts, whitelist), bump
                              // the slot generations, then reset. OK while locked
+// Key nicknames (GUI labels) on boards with a nickname area (HELLO feature bit
+// 0x20): same shape as READ/WRITE/COMMIT but for that area. All three are
+// refused while locked (others: ST_BAD_CMD). docs/PROTOCOL.md
+#define CMD_READ_NICK 0x09
+#define CMD_WRITE_NICK 0x0A
+#define CMD_COMMIT_NICK 0x0B
 
 #define ST_OK 0
 #define ST_BAD_CMD 1

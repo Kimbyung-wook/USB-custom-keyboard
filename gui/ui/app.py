@@ -64,6 +64,9 @@ class MainWindow(QMainWindow):
         self.board_identified = False    # that keyboard sent its board info (HELLO)
         self.slots: list[str] = [""] * self.board.slot_count
         self.baseline: list[str] = [""] * self.board.slot_count   # what the device holds
+        # Per-key nicknames (boards with the nickname bit; empty otherwise)
+        self.nicknames: list[str] = [""] * self.board.slot_count
+        self.nickname_baseline: list[str] = [""] * self.board.slot_count
         self.lock: list[int] = []
         self.lock_baseline: list[int] = []
         self.autolock = 0                 # auto-lock minutes, 0 = never
@@ -157,6 +160,7 @@ class MainWindow(QMainWindow):
         # Editor
         self.editor = MacroEditor()
         self.editor.textEdited.connect(self._on_text_edited)
+        self.editor.nicknameEdited.connect(self._on_nickname_edited)
         root.addWidget(self.editor, 1)
 
         # Capacity meter
@@ -239,8 +243,15 @@ class MainWindow(QMainWindow):
     def capacity(self) -> int:
         return self.client.info.capacity if self.connected else DEFAULT_CAPACITY
 
+    @property
+    def nicknames_shown(self) -> bool:
+        """Nicknames are read and shown only from an open keyboard whose
+        firmware keeps them (like the strings: not while locked)."""
+        return self.connected and self.client.info.supports_nicknames and not self.device_locked
+
     def is_modified(self, slot: int) -> bool:
-        return self.slots[slot] != self.baseline[slot]
+        return (self.slots[slot] != self.baseline[slot]
+                or self.nicknames[slot] != self.nickname_baseline[slot])
 
     def lock_modified(self) -> bool:
         return self.lock != self.lock_baseline or self.autolock != self.autolock_baseline
@@ -265,7 +276,8 @@ class MainWindow(QMainWindow):
 
     def _refresh_slot(self, slot: int) -> None:
         self.device_view.update_slot(slot, self.slots[slot], self.is_modified(slot),
-                                     not macro.parse(self.slots[slot]).ok)
+                                     not macro.parse(self.slots[slot]).ok,
+                                     self.nicknames[slot] if self.nicknames_shown else "")
 
     def _refresh_capacity(self) -> None:
         used, cap = self.blob_size(), self.capacity
@@ -364,6 +376,7 @@ class MainWindow(QMainWindow):
         # Nothing to show or edit without a keyboard (see clear_config)
         for w in (self.device_view, self.editor, self.export_btn, self.import_btn):
             w.setEnabled(on)
+        self._show_nickname()
         supported = not on or self.client.info.supports_lock
         # A board whose firmware has no lock would refuse a pattern (storage.c)
         board_lock = bool(self.board.features & p.BOARD_FEATURE_LOCK)
@@ -389,6 +402,7 @@ class MainWindow(QMainWindow):
         self.current = slot
         self.device_view.select(slot)
         self.editor.set_slot(slot, self.slots[slot])
+        self._show_nickname()
 
     def _on_text_edited(self, text: str) -> None:
         self.set_slot_text(self.current, text, update_editor=False)
@@ -399,6 +413,39 @@ class MainWindow(QMainWindow):
             self.editor.set_slot(slot, self.slots[slot])
         self._refresh_slot(slot)
         self._refresh_capacity()
+        self._update_title()
+
+    def _on_nickname_edited(self, text: str) -> None:
+        self.set_nickname(self.current, text, update_editor=False)
+
+    def _is_key(self, slot: int) -> bool:
+        return self.board.knob_of(slot) is None
+
+    def _show_nickname(self) -> None:
+        """The nickname field for the current slot: keys only, the key name
+        grey while it is empty (the default nickname)."""
+        slot = self.current
+        key = self._is_key(slot)
+        self.editor.set_nickname(self.nicknames[slot], self.board.key_name(slot) if key else "")
+        self.editor.set_nickname_visible(self.nicknames_shown and key)
+
+    def stored_nicknames(self) -> list[str]:
+        """What goes to the keyboard and the JSON file: trimmed, "" for the
+        default (empty, spaces only, or the key name itself) and for knobs."""
+        out = []
+        for i, n in enumerate(self.nicknames):
+            n = p.clean_nickname(n) if self._is_key(i) else ""
+            out.append("" if n and n == self.board.key_name(i) else n)
+        return out
+
+    def set_nickname(self, slot: int, text: str, update_editor: bool = True) -> None:
+        """The nickname of one key, cut to the byte limit (knobs have none)."""
+        if not self._is_key(slot):
+            return
+        self.nicknames[slot] = p.fit_nickname(text)
+        if update_editor and slot == self.current:
+            self._show_nickname()
+        self._refresh_slot(slot)
         self._update_title()
 
     def set_lock(self, steps: list[int]) -> None:
@@ -454,26 +501,36 @@ class MainWindow(QMainWindow):
         self.current = 0
         self.slots = [""] * board.slot_count
         self.baseline = [""] * board.slot_count
+        self.nicknames = [""] * board.slot_count
+        self.nickname_baseline = [""] * board.slot_count
         self.lock = []
         self.lock_baseline = []
         self.autolock = self.autolock_baseline = 0
         self.editor.set_slot(0, "")
+        self._show_nickname()
         self._refresh_all()
         self._update_title()
 
     def _load_slots(self, slots: list[str], lock: list[int] | None = None, *,
-                    from_device: bool, autolock: int | None = None) -> None:
-        """Load slot texts; lock/autolock None keep the current ones (JSON has none)."""
+                    from_device: bool, autolock: int | None = None,
+                    nicknames: list[str] | None = None) -> None:
+        """Load slot texts; lock/autolock None keep the current ones (JSON has none).
+        nicknames None: keep the ones on screen (a file without nicknames)."""
         self.slots = list(slots)
+        if nicknames is not None:
+            self.nicknames = [p.fit_nickname(p.clean_nickname(n)) if self._is_key(i) else ""
+                              for i, n in enumerate(nicknames)]
         if lock is not None:
             self.lock = list(lock)
         if autolock is not None:
             self.autolock = autolock
         if from_device:
             self.baseline = list(slots)
+            self.nickname_baseline = list(self.nicknames)
             self.lock_baseline = list(self.lock)
             self.autolock_baseline = self.autolock
         self.editor.set_slot(self.current, self.slots[self.current])
+        self._show_nickname()
         self._refresh_all()
         self._update_title()
 
@@ -539,10 +596,13 @@ class MainWindow(QMainWindow):
         """
         self.slots = [""] * self.board.slot_count
         self.baseline = [""] * self.board.slot_count
+        self.nicknames = [""] * self.board.slot_count
+        self.nickname_baseline = [""] * self.board.slot_count
         self.lock = []
         self.lock_baseline = []
         self.autolock = self.autolock_baseline = 0
         self.editor.set_slot(self.current, "")
+        self._show_nickname()
         self._refresh_all()
         self._update_title()
 
@@ -614,6 +674,15 @@ class MainWindow(QMainWindow):
             except DeviceError:
                 self.disconnect_device()
 
+    def nickname_refused(self, e: DeviceStatusError) -> bool:
+        """COMMIT_NICK refused because the stored macros use the nickname
+        area (older firmware allowed up to 4096 B, now 3584 B + 512 B)."""
+        return e.cmd == p.Cmd.COMMIT_NICK and e.status in NICK_REFUSED_STATUSES
+
+    def nickname_refused_text(self) -> str:
+        return (f"매크로를 줄여야 별명을 저장할 수 있습니다 "
+                f"(지금 {self.blob_size()}/{self.capacity}바이트)")
+
     def _handle_device_error(self, title: str, e: Exception) -> None:
         if isinstance(e, NotConnectedError):
             self.disconnect_device()
@@ -635,17 +704,25 @@ class MainWindow(QMainWindow):
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
             cfg = self.client.read_config()
+            nicknames = self._read_nicknames()
         except DeviceError as e:
             QApplication.restoreOverrideCursor()
             self._handle_device_error("읽기 실패", e)
             return False
         QApplication.restoreOverrideCursor()
-        self._load_slots(cfg.slots, cfg.lock, from_device=True, autolock=cfg.autolock)
+        self._load_slots(cfg.slots, cfg.lock, from_device=True, autolock=cfg.autolock,
+                         nicknames=nicknames)
         if cfg.valid:
             self.statusBar().showMessage("장치에서 설정을 읽었습니다", 3000)
         else:
             self.statusBar().showMessage(f"장치에 저장된 설정 없음 — 빈 슬롯으로 시작합니다 ({cfg.reason})", 8000)
         return True
+
+    def _read_nicknames(self) -> list[str]:
+        """The keyboard's nicknames, or empty ones when it keeps none (or is locked)."""
+        if not self.nicknames_shown:
+            return [""] * self.board.slot_count
+        return self.client.read_nicknames()
 
     def save_to_device(self, confirm: bool = True) -> bool:
         if not self.connected:
@@ -663,7 +740,11 @@ class MainWindow(QMainWindow):
             return False
         size, cap = self.blob_size(), self.capacity
         if size > cap:
-            self.error("저장할 수 없음", f"설정 크기({size}바이트)가 장치 용량({cap}바이트)을 넘습니다.")
+            msg = f"설정 크기({size}바이트)가 장치 용량({cap}바이트)을 넘습니다."
+            if self.connected and self.client.info.supports_nicknames:
+                msg += ("\n펌웨어 1.7.3부터 설정 영역 일부(512바이트)를 키 별명에 씁니다. "
+                        "문자열을 줄인 뒤 저장하세요.")
+            self.error("저장할 수 없음", msg)
             return False
         was_locked = self.device_locked
         if was_locked:
@@ -682,6 +763,17 @@ class MainWindow(QMainWindow):
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
             self.client.write_config(self.slots, lock=self.lock, autolock=self.autolock)
+            self.nicknames = self.stored_nicknames()
+            # Locked: the firmware refuses nickname commands and erases the old
+            # nicknames itself when the overwrite is committed
+            nick_refused = False
+            if self.client.info.supports_nicknames and not was_locked:
+                try:
+                    self.client.write_nicknames(self.nicknames)
+                except DeviceStatusError as e:
+                    if not self.nickname_refused(e):
+                        raise
+                    nick_refused = True
             self.client.hello()   # lock flags may have changed
         except DeviceError as e:
             QApplication.restoreOverrideCursor()
@@ -689,8 +781,16 @@ class MainWindow(QMainWindow):
             return False
         QApplication.restoreOverrideCursor()
         self.baseline = list(self.slots)
+        if nick_refused:
+            # The macros are stored; the nicknames stay unsaved (marked "*")
+            self._refresh_all()
+            self._update_title()
+            self.error("별명 저장 실패", f"문자열은 저장했습니다. {self.nickname_refused_text()}")
+            return False
+        self.nickname_baseline = list(self.nicknames)
         self.lock_baseline = list(self.lock)
         self.autolock_baseline = self.autolock
+        self._show_nickname()
         self._refresh_all()
         self._update_title()
         self.statusBar().showMessage(f"장치에 저장했습니다 ({size}바이트)", 5000)
@@ -735,13 +835,16 @@ class MainWindow(QMainWindow):
             QApplication.setOverrideCursor(Qt.WaitCursor)
             try:
                 cfg = self.client.read_config()
+                old_nicknames = self._read_nicknames()
             except DeviceError as e:
                 QApplication.restoreOverrideCursor()
                 self._handle_device_error("공장 초기화 실패", e)
                 return False
             QApplication.restoreOverrideCursor()
         if confirm:
-            what = "장치의 모든 설정(키·노브 문자열, 패턴 암호, 자동 잠금)"
+            what = ("장치의 모든 설정(키·노브 문자열, 키 별명, 패턴 암호, 자동 잠금)"
+                    if self.client.info.supports_nicknames else
+                    "장치의 모든 설정(키·노브 문자열, 패턴 암호, 자동 잠금)")
             what += "과 블루투스 페어링을" if ble else "을"
             text = f"{what} 지우고 공장 상태로 되돌립니다. 되돌릴 수 없습니다."
             if ble:
@@ -767,7 +870,8 @@ class MainWindow(QMainWindow):
                     if not path:
                         return False
                     try:
-                        backup.save(path, cfg.slots, self.board)
+                        backup.save(path, cfg.slots, self.board,
+                                    old_nicknames if self.nicknames_shown else None)
                     except OSError as e:
                         self.error("내보내기 실패", f"{e}\n초기화하지 않았습니다.")
                         return False
@@ -780,13 +884,17 @@ class MainWindow(QMainWindow):
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
             self.client.write_config(blank, lock=[], autolock=0)
+            # The firmware erases the nicknames with the reset; writing empty
+            # ones too is harmless while open (refused while locked)
+            if self.client.info.supports_nicknames and not locked:
+                self.client.write_nicknames(list(blank))
             self.client.hello()     # no pattern any more: open
         except DeviceError as e:
             QApplication.restoreOverrideCursor()
             self._handle_device_error("공장 초기화 실패", e)
             return False
         self._refresh_connection()
-        self._load_slots(blank, [], from_device=True, autolock=0)
+        self._load_slots(blank, [], from_device=True, autolock=0, nicknames=list(blank))
         done = "공장 상태로 되돌렸습니다"
         if ble:
             try:
@@ -861,7 +969,8 @@ class MainWindow(QMainWindow):
         if not path:
             return False
         try:
-            backup.save(path, self.slots, self.board)
+            backup.save(path, self.slots, self.board,
+                        self.stored_nicknames() if self.nicknames_shown else None)
         except OSError as e:
             self.error("내보내기 실패", str(e))
             return False
@@ -876,13 +985,24 @@ class MainWindow(QMainWindow):
         if not path:
             return False
         try:
-            slots, skipped = backup.load(path, self.board)
+            data = backup.load_backup(path, self.board)
         except backup.BackupError as e:
             self.error("불러오기 실패", str(e))
             return False
-        self._load_slots(slots, from_device=False)
+        slots, skipped = data.slots, data.skipped
+        # A file without nicknames (older backups) keeps the ones on screen;
+        # a board without nicknames ignores them.
+        nicknames = data.nicknames if self.nicknames_shown else None
+        cut = [self.board.slot_label(i) for i, n in enumerate(nicknames or [])
+               if p.fit_nickname(n) != n]
+        self._load_slots(slots, from_device=False, nicknames=nicknames)
+        notes = []
         if skipped:
-            self.inform("불러오기", "이 키보드에 없는 슬롯은 건너뛰었습니다: " + ", ".join(skipped))
+            notes.append("이 키보드에 없는 슬롯은 건너뛰었습니다: " + ", ".join(skipped))
+        if cut:
+            notes.append(f"별명이 {p.NICKNAME_MAX_BYTES}바이트를 넘어 뒷부분을 잘랐습니다: " + ", ".join(cut))
+        if notes:
+            self.inform("불러오기", "\n".join(notes))
         self.statusBar().showMessage("불러왔습니다. 장치에 반영하려면 [장치에 저장]을 누르세요", 6000)
         return True
 
@@ -990,6 +1110,9 @@ def parse_board(text: str) -> p.Board:
                    features=MOCK_FEATURES)
 
 
+# COMMIT_NICK answers meaning "the macros are too big for the nickname area"
+# (firmware: TOO_BIG, also for an area past 512 B)
+NICK_REFUSED_STATUSES = (p.Status.TOO_BIG,)
 SETTINGS_ORG, SETTINGS_APP = "MacroKeyboard", "MacroKeyboardGUI"
 
 # The mock acts like the newest firmware

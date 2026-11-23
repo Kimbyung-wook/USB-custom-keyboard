@@ -141,7 +141,9 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
 
 - 키 A~F(윗줄 A B C, 아랫줄 D E F)와 노브의 세 동작(시계 방향 / 반시계 방향 / 누르기)
 - 누르면 해당 슬롯 편집
-- 버튼에 내용 미리보기. 저장하지 않은 슬롯은 `*`, 문법 오류 슬롯은 빨간색
+- 버튼 1줄: `별명 · N자`(별명이 없거나 별명 없는 보드는 키 이름, 예: `A · 12자`). 10자 넘는 별명은 `…`, 전체 별명과 키 이름은 툴팁
+- 버튼 2줄: 문자열 미리보기
+- 저장하지 않은 슬롯은 맨 앞 `* `(예: `* 사내메일 · 12자`, 노브 칸도 같음), 문법 오류 슬롯은 빨간색
 
 ### 패턴 암호
 
@@ -175,13 +177,20 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
 - 입력 즉시 문법 검사: 오류 위치 빨간 밑줄 + 행/열과 설명
 - 자주 쓰는 표기 삽입 버튼: `{ENTER}`, `{TAB}`, `{DELAY:100}`, 조합키 메뉴, 특수 키 메뉴
 - 짧은 문법 도움말
+- **별명** 칸(편집기 위, 키만): 키 용도 이름표, 키보드에 저장([docs/PROTOCOL.md 키 별명](../docs/PROTOCOL.md#키-별명))
+  - HELLO 기능 비트 `0x20`이 있는 보드만 보임(SAYO_3X3·2X4·2X6·2B3, 펌웨어 1.7.3). 없으면 칸을 숨기고 별명 명령을 보내지 않음
+  - UTF-8 24바이트 상한, 넘는 입력은 막음. 옆에 바이트 수
+  - 비면 회색으로 기본 이름(`A`). 비우거나 공백만이거나 키 이름과 같으면 빈 값으로 저장, 앞뒤 공백 자름
+  - 잠긴 동안은 읽지도 보이지도 않음. 풀린 뒤 READ_NICK으로 읽음
+  - [장치에 저장]은 설정(COMMIT) 뒤 별명(COMMIT_NICK)을 저장. 별명 저장이 거부되면 문자열은 저장되고 "매크로를 줄여야 별명을 저장할 수 있습니다 (지금 N/용량바이트)" 안내, 별명은 `* `로 남김
+  - [공장 초기화]: 풀린 상태면 빈 별명을 저장. 잠긴 상태면 별명 명령을 보내지 않음(펌웨어가 잠긴 덮어쓰기 때 스스로 지움)
 
 ### 저장 용량 표시
 
 - 형식: `N자 입력 · M자 더 입력 가능 (사용 / 용량 바이트)`
 - 기준: 보드의 모든 슬롯(HELLO 슬롯 수) 전체 블롭 크기 (헤더 8바이트 + 슬롯마다 2바이트 + 문자열 + 패턴 암호)
 - `{ENTER}` 같은 매크로 표기도 쓴 글자 수만큼 차지
-- 용량은 HELLO가 알림: CH552 128바이트(합계 최대 102자), CH32V203 4096바이트, CH573(SAYO_2B3) 2048바이트. 장치 미연결 상태와 `--mock`은 128바이트 기준
+- 용량은 HELLO가 알림: CH552 128바이트(합계 최대 102자), CH32V203 3584바이트(펌웨어 1.7.2까지 4096), CH573(SAYO_2B3) 2048바이트. 별명은 따로 512바이트라 이 용량에 안 들어감. 장치 미연결 상태와 `--mock`은 128바이트 기준
 - 넘치면 빨간색, 저장 불가
 
 ### 버튼
@@ -245,7 +254,12 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
     - 명령 사이가 2.5초를 넘으면 "다시 전환" 안내로 거부(로더는 3초 유휴면 리셋)
   - `core/jl_usbkey.py`: USB_KEY 어댑터(`1209:C560`) 명령. 어댑터는 보류(화면·보드 목록에서 안 씀)
   - 가짜 장치 시험: `tests/gui/test_jluboot.py`
-  - 부트로더가 없는 키보드(처음 설치): BOOT 브리지 + `tools\flash.ps1 -Board <보드> -Full` 안내. SAYO_2B3는 `flash.ps1 -Board sayo_2b3 -Full`을 먼저 실행한 뒤 PB22-GND + SW1 켜기(ROM 부트로더 6~15초 제한)
+  - 부트로더가 없는 키보드(처음 설치): 업데이트 창 **[처음 설치…]**(`ui/install_dialog.py`, `core/wchisp.py`). 스크립트 `tools\flash.ps1 -Board <보드> -Full`과 같은 순서·검사
+    - CH32V203: BOOT 브리지 안내 → `wchisp info`로 칩·UID·ROM 부트로더·읽기 보호 표시 → 다른 칩이면 거부 → 빨간 경고·동의 체크 → 부트로더(8 KB 이하만) 쓰기 → 브리지 떼고 진입 키로 앱 장입(hidboot) → 결과
+    - CH573(SAYO_2B3): 동의 먼저 → PB22-GND + SW1 켜기 → [설치 시작]에 `wchisp info`와 `-full.bin` 쓰기를 바로(ROM 부트로더 6~15초 제한, 남은 시간 표시)
+    - wchisp는 **동봉하지 않음**(따로 설치). 찾는 순서: `MK_WCHISP` → 기본 경로 → [wchisp 위치 지정…]으로 고른 경로(QSettings `install/wchisp`에 기억, wchisp가 아닌 파일은 거부). 못 찾으면 https://github.com/ch32-rs/wchisp/releases 안내(자동 내려받기 없음)
+    - 별도 프로세스, 출력은 창에. 확인 중 취소 가능, 쓰는 중 취소 막음(이유 표시). 장치를 못 열면 Zadig WinUSB 안내(드라이버는 안 바꿈). 앱 파일이 다른 보드용이면 거부
+    - 시험: `tests/gui/test_first_install.py`(모의 wchisp 출력)
   - 부트로더가 옛 보드 이름을 알려도 보드 목록의 `aliases`(예: `BT_2X3` → SAYO_2B3)로 같은 보드로 봄
   - 자세히: [docs/BOOTLOADER_CH32V203.md](../docs/BOOTLOADER_CH32V203.md)
 - 업로더 위치: exe 빌드에 포함(`uploader\`). 소스 실행 시 `MACROKB_UPLOADER` 환경 변수나 설치된 CH55xDuino에서 찾음
@@ -263,6 +277,7 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
 - 2026-11-16: [공장 초기화](설정을 지우고 블루투스 보드는 페어링 지우기 `0x08`까지)
 - 2026-11-17: 옛 보드 이름 별칭(MK6K1N → MK6K1NL), 보드 기능 비트를 펌웨어와 맞춤(MK6K1NL 0x03 → 0x0B 자동 잠금)
 - 2026-11-20: SAYO_2B3 LED 뜻 툴팁, JUZH_3B4 "(보류)" 표시. 문서 정리: 저장 용량에 CH573 2048바이트, JieLi 쓰기 상태 표기 통일(보류)
+- 2026-11-23 (1.7.3): 키 별명(별명 칸, 버튼 `별명 · N자`·맨 앞 `* `, JSON `nickname`, READ_NICK/WRITE_NICK/COMMIT_NICK), [처음 설치…] (wchisp 따로 설치)
 
 ## 매크로 문법 요약
 
@@ -288,7 +303,7 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
   "version": 1,
   "board": { "name": "MK6K1NL", "keys": 6, "knobs": 1 },
   "slots": [
-    { "slot": 0, "key": "A",     "label": "키 A",            "macro": "Hello world{ENTER}" },
+    { "slot": 0, "key": "A",     "label": "키 A",            "macro": "Hello world{ENTER}", "nickname": "인사" },
     { "slot": 1, "key": "B",     "label": "키 B",            "macro": "{CTRL+C}" },
     ...
     { "slot": 6, "key": "CW",    "label": "노브 시계 방향",   "macro": "{RIGHT}" },
@@ -306,6 +321,7 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
 - `board`, `label`: 사람이 보기 위한 설명, 불러올 때 안 씀
 - 빠진 슬롯은 빈 문자열. 줄바꿈은 `\n`으로 저장
 - **패턴 암호는 백업에 안 넣음**. 불러와도 화면의 패턴 암호는 그대로
+- `nickname`(선택, 키 별명 보드만): 키 별명. 없는 옛 백업은 화면 별명을 그대로 둠, 24바이트 넘으면 잘라서 알림. 형식 `version`은 1 그대로
 
 ### 문서의 화면 캡처
 
@@ -328,14 +344,16 @@ uv run python tools\capture_screens.py
 | `core/protocol.py` | 패킷 인코딩/디코딩, 상태 코드, CRC-16/CCITT-FALSE, 설정 블롭 |
 | `core/macro.py` | 매크로 문법 검사기 (오류 위치 포함), 저장 바이트 수 계산 |
 | `core/transport.py` | `HidTransport`(hidapi) / `MockDevice`(펌웨어 시뮬레이터) |
-| `core/device.py` | 장치 클라이언트: HELLO / READ / WRITE + COMMIT / TEST / BOOT, 시간 제한, 오류 처리, 프로토콜 v1/v2 |
+| `core/device.py` | 장치 클라이언트: HELLO / READ / WRITE + COMMIT / TEST / BOOT / 별명(READ_NICK, WRITE_NICK + COMMIT_NICK), 시간 제한, 오류 처리, 프로토콜 v1/v2 |
 | `core/backup.py` | JSON 백업 읽기/쓰기 |
 | `core/flasher.py` | 펌웨어 업로드: 업로더 찾기, HEX 읽기(크기, 펌웨어 식별 문자열), 업로더 명령, 업로더 출력 해석 |
+| `core/wchisp.py` | 처음 설치용 wchisp 찾기(동봉 안 함)·명령·출력 해석(`wchisp info`, 칩·UID·보호), 드라이버 없음 안내 |
 | `core/hidboot.py` | CH32V203 자체 부트로더 HID 장입(HELLO, ERASE, WRITE, CHECK, RUN). CLI: `uv run python -m gui.core.hidboot info \| flash <bin> \| run [--enter]` |
 | `core/boards.py` | 보드 목록: 보드 이름, 배치, 부트로더 진입 설정, 업데이트 모드 안내, 펌웨어 파일 이름 |
 | `core/chips.py` | 칩 표: 칩 ID별 이름, 플래시 용량(CH32V203은 앱 영역), 지원 여부 |
 | `core/bootloader.py` | 업데이트 모드 칩 검색: WCH 드라이버(`CH375DLL64.dll`)로 Detect/ReadConfig만 보내 파트 번호, 칩 ID, 부트로더 버전을 읽음 |
 | `core/version.py` | GUI 버전(`VERSION`)과 빌드 일자 표시. 빌드 일자는 빌드 때 생성되는 `_build_info.py`(gui/ 바로 아래)에서 읽음 |
+| `ui/install_dialog.py` | [처음 설치…] 창: CH32V203 부트로더 쓰기 → 앱 장입, CH573 전체 이미지 쓰기, 동의 체크, [wchisp 위치 지정…] |
 | `ui/jl_flash_dialog.py` | JieLi 보드(JUZH_3B4) 업데이트 창: UBOOT 진입·백업·쓰기(자리만)·재시작, 관리자 권한 안내 |
 | `ui/flash_dialog.py` | [펌웨어 업데이트] 창 (인식된 칩 목록, [장입] 시 QProcess로 업로더 실행, CH32V203은 `hidboot`) |
 | `ui/widgets.py`, `ui/app.py` | PySide6 UI (장치 그림, 매크로 편집기, 패턴 암호·자동 잠금 편집기) |
@@ -343,7 +361,7 @@ uv run python tools\capture_screens.py
 ## 알려진 제한
 
 - **ASCII만 지원**. 한글 등 입력 불가, 키 입력은 US 키보드 배열 기준
-- 저장 용량: CH552 128바이트(슬롯 9개 합계 102자), CH32V203 4096바이트(12키 4064자, 9키 4070자, 8키 4072자), CH573(SAYO_2B3) 2048바이트(6키 2028자). 패턴 암호를 쓰면 그만큼 줄어듦
+- 저장 용량: CH552 128바이트(슬롯 9개 합계 102자), CH32V203 3584바이트(12키 3552자, 9키 3558자, 8키 3560자), CH573(SAYO_2B3) 2048바이트(6키 2028자). 패턴 암호를 쓰면 그만큼 줄어듦. 키 별명은 따로 512바이트
 - `--mock` 모의 장치
   - 키보드가 없어 잠금을 풀 수 없음
   - 패턴을 저장해도 "다음에 꽂을 때"가 없어 잠기지 않음

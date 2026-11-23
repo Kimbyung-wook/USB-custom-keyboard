@@ -10,14 +10,14 @@
 - PC GUI에서 문자열 확인·수정
 - 펌웨어 업로드, 설정, 문자열 출력을 모두 USB 포트 하나로 처리
 
-## 현재 버전 (2026-11-17)
+## 현재 버전 (2026-11-23)
 
 <!-- gen:versions -->
 | 항목 | 버전 | 정의한 곳 |
 |---|---|---|
-| 펌웨어 | 1.7.2 | `firmware/macro_keyboard/src/config.h` |
-| GUI | 1.7.2 | `gui/core/version.py` |
-| Python 프로젝트 | 1.7.2 | `pyproject.toml` |
+| 펌웨어 | 1.7.3 | `firmware/macro_keyboard/src/config.h` |
+| GUI | 1.7.3 | `gui/core/version.py` |
+| Python 프로젝트 | 1.7.3 | `pyproject.toml` |
 | CH32V203 부트로더 | 1.0 | `firmware/bootloader_ch32v203/main.c` |
 | 설정 프로토콜 | 2 | `firmware/macro_keyboard/src/core/protocol.h` |
 | 보드 정보 (HELLO) | 1 | `firmware/macro_keyboard/src/config.h` |
@@ -31,14 +31,15 @@
 
 ## 핵심 요구사항
 
-- 처음 정한 핵심 4개. 전체 요구사항·식별자·상태: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)
+- 처음 정한 핵심 4개와 그 뒤 더한 큰 기능. 전체 요구사항·식별자·상태: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)
 
 | 식별자 | 요구사항 | 현재 상태 |
 |---|---|---|
 | REQ-BOARD-01 | 시중 매크로 키보드의 **핀맵을 식별해서 펌웨어를 개조** | ✅ CH552·CH32V203·CH573 보드 5개 핀맵 식별, 본 펌웨어로 실제 장치 동작 확인(SAYO_2X6은 키 입력 확인 전, SAYO_2B3은 USB·블루투스 입력 확인) ([BOARDS.md](docs/BOARDS.md)) |
-| REQ-KEY-01 | **키마다 길게(약 20자 이상)** 입력 (원래 제품은 약 8자) | ✅ CH552 보드: 9개 슬롯이 **합계 102자**(DataFlash 128바이트)를 나눠 씀. 노브에 키 하나씩 넣으면 키 6개 합계 85자(평균 약 14자). CH32V203 보드: 합계 4070자(9키)·4072자(8키). **GUI가 전체·남은 글자 수를 계산해 저장 가능 여부 표시** |
+| REQ-KEY-01 | **키마다 길게(약 20자 이상)** 입력 (원래 제품은 약 8자) | ✅ CH552 보드: 9개 슬롯이 **합계 102자**(DataFlash 128바이트)를 나눠 씀. 노브에 키 하나씩 넣으면 키 6개 합계 85자(평균 약 14자). CH32V203 보드: 합계 3558자(9키)·3560자(8키)·3552자(12키), 펌웨어 1.7.3부터(별명 자리 512바이트를 뺀 값). **GUI가 전체·남은 글자 수를 계산해 저장 가능 여부 표시** |
 | REQ-KEY-03 | 노브는 **단순 기능**(방향키, Enter 등 키 하나)으로 충분 | ✅ 노브 시계 방향/반시계 방향/누르기에 키 하나 또는 짧은 매크로 할당 |
 | REQ-LOCK-01 | **연결할 때마다 패턴 암호를 입력해야 출력**(아무나 못 쓰게). 패턴은 GUI에서 설정. 입력 전 빨간 LED, 통과 후 파란 LED | ✅ 모든 보드, 실제 장치에서 동작 확인 |
+| REQ-CFG-05 | **키별 별명**(용도 이름표)을 키보드에 저장해 어느 PC에서나 GUI에 같은 별명 표시. 24바이트(한글 8자), 매크로와 분리된 별도 영역에 저장(옛 GUI로 저장해도 유지, 잠긴 채 덮어쓰면 지움). 노브 없는 보드만(MK6K1NL 제외) | 🔶 구현됨(1.7.3), 실기 확인 대기. GUI 표시·백업은 [REQ-GUI-12·13](docs/REQUIREMENTS.md#gui) |
 
 > **결정**(REQ-CFG-01): CH552 보드는 코드 Flash는 쓰지 않고 DataFlash만 사용함.
 > - 6개 키 모두 20자를 동시에 넣을 수는 없음
@@ -52,10 +53,10 @@
 | 본 펌웨어 ([firmware/macro_keyboard](firmware/macro_keyboard/)) | ✅ 키별 문자열 입력, 빌드와 PC 검사(host_test) 통과 |
 | 설정 통신 규격 | ✅ [docs/PROTOCOL.md](docs/PROTOCOL.md) |
 | 설정 GUI | ✅ 실제 장치와 동작 확인. 키보드 없이 `--mock`으로도 실행 가능 |
-| 공장 초기화 | ✅ GUI [공장 초기화] ([REQ-GUI-09](docs/REQUIREMENTS.md#gui)): 키·노브 문자열, 패턴 암호, 자동 잠금을 지움. 블루투스 보드는 페어링까지(`0x08`). 잠겨 있어도 됨. 구현됨, 기판 확인 전 |
+| 공장 초기화 | ✅ GUI [공장 초기화] ([REQ-GUI-09](docs/REQUIREMENTS.md#gui)): 키·노브 문자열, 패턴 암호, 자동 잠금, 키 별명을 지움. 블루투스 보드는 페어링까지(`0x08`). 잠겨 있어도 됨. 구현됨, 기판 확인 전 |
 | 패턴 암호 (잠금) | ✅ 2~8단계, 노브(노브 없는 보드는 아무 키) 2초로 입력 시작, 다시 잠그기, 자동 잠금 N분 ([잠금 상태도](#잠금-상태도)). 확인 절차: [firmware/macro_keyboard/README.md](firmware/macro_keyboard/README.md#4-잠금-확인) |
 | 보드 정보 | ✅ HELLO로 칩·키/노브 수·보드 이름을 알리고 GUI가 그 배치로 화면 구성 ([docs/BOARD_INFO.md](docs/BOARD_INFO.md)) |
-| 펌웨어 업데이트 | ✅ GUI 업데이트 창: 장입할 보드 선택, 파일 식별 문자열 확인, 식별 못 한 키보드(공장 펌웨어 등)도 확인 후 장입. CH32V203 보드는 **자체 HID 부트로더**로 브리지 없이 업데이트(처음 한 번만 BOOT 브리지, [docs/BOOTLOADER_CH32V203.md](docs/BOOTLOADER_CH32V203.md)) |
+| 펌웨어 업데이트 | ✅ GUI 업데이트 창: 장입할 보드 선택, 파일 식별 문자열 확인, 식별 못 한 키보드(공장 펌웨어 등)도 확인 후 장입. CH32V203 보드는 **자체 HID 부트로더**로 브리지 없이 업데이트(처음 한 번만 BOOT 브리지, [docs/BOOTLOADER_CH32V203.md](docs/BOOTLOADER_CH32V203.md)). 처음 설치도 GUI [처음 설치…] (CH32V203·CH573, wchisp 따로 설치, [REQ-BOOT-07](docs/REQUIREMENTS.md#boot-부트로더장입)): 구현됨, 실기 확인 대기 |
 | 키별 LED | ✅ MK6K1NL·SAYO_3X3·SAYO_2X4: 누르는 동안 누른 키만 초록, 나머지는 꺼짐. SAYO_2X6은 같은 코드, 키 입력 확인 전. SAYO_2B3은 키별 LED 없음(상태 LED 6개) |
 | 무선 키보드 SAYO_2B3 | 🔶 CH573F. 자체 HID 부트로더(키 4, [BOOTLOADER_CH573.md](docs/BOOTLOADER_CH573.md)). 본 펌웨어: USB 유선 + 블루투스 HID 슬롯 3개(REQ-BLE-04), 유·무선 자동 전환, 배터리 %(설정 명령 `0x07`), 슬롯별 재페어링(키 5+6 2초). 기판 확인: 슬롯 1 PC·슬롯 2 휴대폰 입력, 재연결(전원 재시작 포함), 슬롯 분리, 슬롯 LED(판 CRC32 3ACC4E29, 2026-11-17). 확인 전: 키 5·6 입력(REQ-KEY-08), 슬롯 3, 60초 광고 멈춤, GUI 설정. 동글 연결은 다음(REQ-BLE-12) |
 | 블루투스 동글 (준비 중) | 🔶 CH582F, BLE HID 키보드를 USB 키보드로 전달(`1209:C55F`). 펌웨어 빌드·PC 검사 통과, 미장입([board/BOARD_DONGLE_CH582.md](docs/board/BOARD_DONGLE_CH582.md)) |
@@ -79,6 +80,8 @@
 - 2026-11-17 (1.7.2): CH552 장입 직후 USB 다시 잡기(장치 인식 오류 고침)
 - 2026-11-17: SAYO_2B3 슬롯 연결·슬롯 LED 기판 확인(판 3ACC4E29)
 - 2026-11-20: 문서 전반 검토 반영(공장 초기화 행, 폴더·도구 표)
+- 2026-11-23: 핵심 요구사항에 키별 별명(REQ-CFG-05, 구현 중)
+- 2026-11-23 (1.7.3): 키별 별명 구현(별도 영역, CH32V203 매크로 3,584바이트), GUI [처음 설치…]. 실기 확인 대기
 
 ## 잠금 상태도
 

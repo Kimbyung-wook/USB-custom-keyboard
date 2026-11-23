@@ -49,6 +49,16 @@ BOARD_FEATURE_LOCK = 0x02
 BOARD_FEATURE_BATTERY = 0x04     # answers BATTERY (battery boards, firmware 1.7)
 BOARD_FEATURE_AUTO_LOCK = 0x08   # settings slot with auto-lock minutes (firmware 1.4.0)
 BOARD_FEATURE_BLE = 0x10         # Bluetooth: answers CLEAR_BONDS (SAYO_2B3)
+# Per-key nicknames kept on the keyboard (GUI label only): boards whose config
+# area is over 255 bytes (not CH552). Keys only (knobs keep their action names).
+# Own flash area (user 2026-11-23) through READ_NICK/WRITE_NICK/COMMIT_NICK
+# 0x09~0x0B, laid out like the config blob (encode_nick_blob).
+BOARD_FEATURE_NICKNAME = 0x20
+NICKNAME_MAX_BYTES = 24          # UTF-8 bytes per key (8 Hangul syllables)
+# The nickname area after the macro blob (firmware config.h NICK_CAPACITY). On
+# CH32V203 it came out of the old 4096 B config (now 3584 B): READ still reads
+# that far so a config stored by older firmware loads (and then must shrink).
+NICK_CAPACITY = 512
 AUTOLOCK_MAX_MINUTES = 255
 MAX_SLOTS = 63
 BOARD_NAME_LEN = 8
@@ -187,6 +197,11 @@ class Cmd(IntEnum):
     BOOT = 0x06
     BATTERY = 0x07   # boards with BOARD_FEATURE_BATTERY only (others: BAD_CMD)
     CLEAR_BONDS = 0x08   # BOARD_FEATURE_BLE only (others: BAD_CMD); resets after the reply
+    # Nickname area, BOARD_FEATURE_NICKNAME only: same arguments as READ / WRITE /
+    # COMMIT (read_args, write_args, commit_args), LOCKED while locked
+    READ_NICK = 0x09
+    WRITE_NICK = 0x0A
+    COMMIT_NICK = 0x0B
 
 
 class Status(IntEnum):
@@ -373,6 +388,10 @@ class HelloInfo:
         return self.board_info is not None and bool(self.board_info.features & BOARD_FEATURE_BLE)
 
     @property
+    def supports_nicknames(self) -> bool:
+        return self.board_info is not None and bool(self.board_info.features & BOARD_FEATURE_NICKNAME)
+
+    @property
     def autolock_problem(self) -> str:
         """Why auto-lock cannot be used ("" if it can): old firmware, or a
         board built without it (e.g. SAYO_2B3)."""
@@ -548,8 +567,71 @@ class Config:
         return cls([""] * board.slot_count, valid=False, reason=reason)
 
 
+def clean_nickname(text: str) -> str:
+    """One line, no control characters, surrounding spaces dropped."""
+    return "".join(c for c in text if c.isprintable()).strip()
+
+
+def fit_nickname(text: str, limit: int = NICKNAME_MAX_BYTES) -> str:
+    """The longest start of text that fits in limit UTF-8 bytes, control
+    characters dropped (never cuts a character in half). Spaces stay, so it
+    can run while typing; clean_nickname trims them for storing."""
+    out = "".join(c for c in text if c.isprintable())
+    while len(out.encode("utf-8")) > limit:
+        out = out[:-1]
+    return out
+
+
+def nickname_bytes(text: str) -> int:
+    return len(text.encode("utf-8"))
+
+
 class BlobError(ValueError):
     pass
+
+
+def encode_nick_blob(names: list[str], board: Board = DEFAULT_BOARD) -> bytes:
+    """The nickname area: a v1 blob like the config's, one slot per board slot
+    (slot k = nickname of slot k, no lock or settings slot), UTF-8, "" = none."""
+    if len(names) != board.slot_count:
+        raise BlobError(f"need {board.slot_count} nicknames, got {len(names)}")
+    payload = bytearray()
+    for i, name in enumerate(names):
+        raw = name.encode("utf-8")
+        if len(raw) > NICKNAME_MAX_BYTES:
+            raise BlobError(f"nickname {i} longer than {NICKNAME_MAX_BYTES} bytes")
+        payload += struct.pack("<H", len(raw)) + raw
+    header = BLOB_MAGIC + struct.pack("<BBHH", BLOB_VERSION, len(names),
+                                      len(payload), crc16_ccitt_false(bytes(payload)))
+    return header + bytes(payload)
+
+
+def nick_blob_max(board: Board = DEFAULT_BOARD) -> int:
+    """Largest nickname area the GUI writes (every slot at the byte limit)."""
+    return BLOB_HEADER_SIZE + board.slot_count * (2 + NICKNAME_MAX_BYTES)
+
+
+def decode_nick_blob(data: bytes, board: Board = DEFAULT_BOARD) -> list[str]:
+    """Nicknames from the area; blank flash or any problem gives no nicknames.
+    Extra slots are ignored, missing ones are blank, text is cleaned and fitted."""
+    blank = [""] * board.slot_count
+    try:
+        header = parse_blob_header(data)
+        payload = data[BLOB_HEADER_SIZE:header.total_len]
+        if len(payload) != header.payload_len or crc16_ccitt_false(payload) != header.crc:
+            return blank
+        out, pos = [], 0
+        for _ in range(header.slot_count):
+            (n,) = struct.unpack_from("<H", payload, pos)
+            pos += 2
+            if pos + n > len(payload):
+                return blank
+            out.append(fit_nickname(clean_nickname(payload[pos:pos + n].decode("utf-8", errors="replace"))))
+            pos += n
+    except (BlobError, struct.error):
+        return blank
+    out = out[:board.slot_count]
+    return out + [""] * (board.slot_count - len(out))
 
 
 def autolock_error(minutes: int) -> str | None:

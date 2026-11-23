@@ -251,7 +251,7 @@ def test_portrait_view_turns_the_picture_only(qapp, tmp_path):
     assert k1.x() < l1.x() < l2.x() < l3.x() < k2.x() and l1.y() == l2.y() == l3.y()
     # knob buttons keep their physical meaning (clockwise is still clockwise)
     assert dv.buttons[12].toolTip().startswith("노브 1 시계 방향") and "시계" in dv.buttons[12].text()
-    assert dv.buttons[5].text().startswith("F")                  # texts drawn again after turning
+    assert dv.buttons[5].text().startswith("* F ")                # texts drawn again after turning
     w.close()
 
 

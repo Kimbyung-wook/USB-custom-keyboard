@@ -23,7 +23,7 @@ from PySide6.QtCore import QRect  # noqa: E402
 from PySide6.QtGui import QFont  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from gui.core import protocol as p  # noqa: E402
+from gui.core import boards, protocol as p  # noqa: E402
 from gui.ui.app import MOCK_FEATURES, SAMPLE_SLOTS, MainWindow, make_mock_connector  # noqa: E402
 from gui.core.bootloader import ChipInfo  # noqa: E402
 from gui.ui.flash_dialog import FirmwareDialog  # noqa: E402
@@ -40,7 +40,7 @@ UID = bytes.fromhex("7DE20FBD")
 BOARD = p.Board(features=MOCK_FEATURES, uid=UID)
 # Shown firmware version = the current release (firmware and GUI versions match)
 MOCK_FW = tuple(int(n) for n in VERSION.split("."))
-MOCK_BUILD = (2026, 11, 17, 9, 0)
+MOCK_BUILD = (2026, 11, 23, 9, 0)
 
 
 def keyboard(locked: bool) -> MockDevice:
@@ -49,6 +49,21 @@ def keyboard(locked: bool) -> MockDevice:
     mock.power_cycle()                   # starts locked, like a fresh plug-in
     if not locked:
         mock.enter_pattern(LOCK)
+    return mock
+
+
+# Key nicknames (1.7.3): a 9-key SAYO_3X3 with names on some keys
+NICK_BOARD = boards.find("SAYO_3X3").layout
+NICK_SLOTS = ["user@example.com", "{CTRL+C}", "{CTRL+V}", "{WIN+R}{DELAY:300}calc{ENTER}",
+              "Best regards,{ENTER}", "", "{ALT+F4}", "", ""]
+NICK_NAMES = ["사내메일", "복사", "붙여넣기", "계산기", "", "", "창 닫기", "", ""]
+
+
+def nickname_keyboard() -> MockDevice:
+    mock = MockDevice(capacity=3584, fw=MOCK_FW, build=MOCK_BUILD, board=NICK_BOARD,
+                      storage=p.encode_blob(NICK_SLOTS))
+    mock.nicknames[:] = NICK_NAMES
+    mock.nick_commits = 1
     return mock
 
 
@@ -82,6 +97,13 @@ def main() -> None:
     save(w, "gui_main.png")
     save(w.lock_editor, "gui_lock.png")
     save(w.centralWidget(), "gui_connected.png", connection_bar(w))
+    w.close()
+
+    w = window(nickname_keyboard())
+    w.select_slot(4)                     # key E: no nickname yet, being named
+    w.set_nickname(4, "인사말")          # unsaved: the button starts with "* "
+    save(w, "gui_nickname.png")
+    w.ask = lambda *args, **kwargs: True   # close without the unsaved-edit question
     w.close()
 
     w = window(keyboard(locked=True))

@@ -6,6 +6,7 @@
 //        host_test <blob.bin> stall|reset <n>
 //        host_test <blob.bin> input <steps>...
 //        host_test <blob.bin> proto <request hex>...
+//        host_test <blob.bin> rawproto <request hex>...
 //        host_test <blob.bin> torn <blob2.bin> <page> <erased>
 //        host_test <blob.bin> bat <steps>...   (BOARD_BATTERY boards)
 // Stages and commits the blob in 56-byte chunks, then types every slot and
@@ -44,7 +45,7 @@
 #include "../../firmware/macro_keyboard/src/core/storage.h"
 #include "../../firmware/macro_keyboard/src/core/battery.h"
 
-static uint8_t eeprom[BLOB_CAPACITY];
+static uint8_t eeprom[STORE_CAPACITY]; // macro blob + the key-nickname area
 static uint32_t now = 0;
 static uint8_t keyboardLedStatus = 0;
 static hal_sw_t switches = 0;   // bit i = switch i pressed
@@ -89,9 +90,9 @@ static int pressed = 0; // a key is down and must be released next
 static int errors = 0;
 static uint32_t lastSend = 0;
 
-uint8_t hal_store_read(blob_pos_t addr) { return addr < BLOB_CAPACITY ? eeprom[addr] : 0; }
+uint8_t hal_store_read(blob_pos_t addr) { return addr < STORE_CAPACITY ? eeprom[addr] : 0; }
 void hal_store_write(blob_pos_t addr, uint8_t val) {
-  if (addr < BLOB_CAPACITY) eeprom[addr] = val;
+  if (addr < STORE_CAPACITY) eeprom[addr] = val;
 }
 
 static int sends = 0;
@@ -142,6 +143,15 @@ static void runProto(int count, char **reqs) {
   lock_init();
   for (int i = 0; i < count; i++) {
     const char *h = reqs[i];
+    if (h[0] == 'u') { // "u<pattern>": enter the unlock pattern (as src/core/input.c)
+      lock_start_entry();
+      for (const char *p = h + 1; *p; p++) {
+        lock_activity();
+        lock_input((uint8_t)(*p - '0'));
+      }
+      printf("unlock %s\n", lock_locked() ? "locked" : "open");
+      continue;
+    }
     memset(hal_req, 0, sizeof(hal_req));
     for (size_t j = 0; j < sizeof(hal_req) && h[2 * j] && h[2 * j + 1]; j++) {
       char byte[3] = {h[2 * j], h[2 * j + 1], 0};
@@ -316,6 +326,18 @@ int main(int argc, char **argv) {
   memset(eeprom, 0xFF, sizeof(eeprom)); // blank DataFlash
   storage_init();
   printf("blank slot0 len %u\n", storage_slot_len(0));
+
+  if (argc > 2 && !strcmp(argv[2], "rawproto")) {
+    // An old-firmware blob (may exceed the new macro cap, e.g. a pre-1.7.3
+    // CH32V203 blob filling the whole store): write it straight to the store as
+    // the old firmware left it, reload, then run the requests. "raw slot0 len"
+    // shows the old macro is still parsed and typed, not rejected or truncated.
+    memcpy(eeprom, blob, n < sizeof(eeprom) ? n : sizeof(eeprom));
+    storage_init();
+    printf("raw slot0 len %u\n", (unsigned)storage_slot_len(0));
+    runProto(argc - 3, argv + 3);
+    return 0;
+  }
 
   if (writeBlob(blob, n) != ST_OK) return 0;
 

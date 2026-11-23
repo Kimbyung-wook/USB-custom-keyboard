@@ -145,6 +145,17 @@ class MockDevice(Transport):
         self.in_bootloader = False
         self.commit_count = 0
         self.bonds_cleared = 0              # CLEAR_BONDS answered (BLE boards)
+        # Nickname area (boards with BOARD_FEATURE_NICKNAME), kept decoded:
+        # READ_NICK serves it encoded, COMMIT_NICK replaces it. Blank flash
+        # (0xFF) until something is stored; ``nick_raw`` overrides what
+        # READ_NICK sends (damaged area tests).
+        self.nicknames: list[str] = [""] * self.board.slot_count
+        self.nick_raw: bytes | None = None
+        self.nick_capacity = p.NICK_CAPACITY
+        self.nick_staging = bytearray(self.nick_capacity)
+        self.nick_next = 0
+        self.nick_commits = 0
+        self.nick_refused = False    # COMMIT_NICK says TOO_BIG (macros past 3584 B on an older store)
         self.requests: list[p.Request] = []
         self._out: deque[bytes] = deque()
         self.lock_state = LOCK_OPEN
@@ -238,6 +249,67 @@ class MockDevice(Transport):
         return flags
 
     # Firmware logic --------------------------------------------------------
+    def _wipe_nicknames(self) -> None:
+        self.nicknames[:] = [""] * self.board.slot_count
+        self.nick_raw = None
+
+    def _nick_area(self) -> bytes:
+        if self.nick_raw is not None:
+            data = self.nick_raw
+        elif any(self.nicknames) or self.nick_commits:
+            data = p.encode_nick_blob(list(self.nicknames), self.board)
+        else:
+            data = b""
+        return data + b"\xFF" * (self.nick_capacity - len(data))
+
+    def _has_nick_bit(self) -> bool:
+        return self.board_info is not None and bool(self.board_info.features & p.BOARD_FEATURE_NICKNAME)
+
+    def _handle_nick(self, cmd: int, a: bytes, reply) -> bytes:
+        if not self._has_nick_bit():
+            return reply(p.Status.BAD_CMD)
+        if self.locked:
+            return reply(p.Status.LOCKED)
+        if cmd == p.Cmd.READ_NICK:
+            offset, length = struct.unpack_from("<HB", a)
+            if not 1 <= length <= p.MAX_CHUNK or offset + length > self.nick_capacity:
+                return reply(p.Status.BAD_ARG)
+            return reply(p.Status.OK, p.encode_read_result(offset, self._nick_area()[offset:offset + length]))
+        if cmd == p.Cmd.WRITE_NICK:
+            offset, length = struct.unpack_from("<HB", a)
+            if not 1 <= length <= p.MAX_CHUNK:
+                return reply(p.Status.BAD_ARG)
+            if offset == 0:
+                self.nick_next = 0
+            if offset != self.nick_next:
+                return reply(p.Status.BAD_ARG)
+            if offset + length > self.nick_capacity:
+                return reply(p.Status.TOO_BIG)
+            self.nick_staging[offset:offset + length] = a[3:3 + length]
+            self.nick_next = offset + length
+            return reply(p.Status.OK)
+        total_len, crc = struct.unpack_from("<HH", a)       # COMMIT_NICK
+        if total_len > self.nick_capacity or self.nick_refused:
+            return reply(p.Status.TOO_BIG)
+        if total_len < p.BLOB_HEADER_SIZE or self.nick_next < total_len:
+            return reply(p.Status.BAD_ARG)
+        blob = bytes(self.nick_staging[:total_len])
+        try:
+            header = p.parse_blob_header(blob)
+        except p.BlobError:
+            return reply(p.Status.BAD_ARG)
+        if header.total_len != total_len:     # like the firmware: count and contents not checked
+            return reply(p.Status.BAD_ARG)
+        if header.crc != crc or p.crc16_ccitt_false(blob[p.BLOB_HEADER_SIZE:]) != crc:
+            return reply(p.Status.BAD_CRC)
+        if self.flash_error:
+            return reply(p.Status.FLASH_ERR)
+        self.nicknames[:] = p.decode_nick_blob(blob, self.board)
+        self.nick_raw = None
+        self.nick_next = 0
+        self.nick_commits += 1
+        return reply(p.Status.OK)
+
     def _handle(self, req: p.Request) -> bytes:
         cmd, seq, a = req.cmd, req.seq, req.args
 
@@ -258,12 +330,17 @@ class MockDevice(Transport):
                 info.board_info = self.board_info
             return reply(p.Status.OK, p.encode_hello_result(info))
 
+        if cmd in (p.Cmd.READ_NICK, p.Cmd.WRITE_NICK, p.Cmd.COMMIT_NICK):
+            return self._handle_nick(cmd, a, reply)
+
         if self.locked and cmd in (p.Cmd.READ, p.Cmd.TEST, p.Cmd.BOOT):
             return reply(p.Status.LOCKED)
 
         if cmd == p.Cmd.READ:
             offset, length = struct.unpack_from("<HB", a)
-            if not 1 <= length <= p.MAX_CHUNK or offset + length > self.capacity:
+            # Like firmware 1.7.3: up to the whole store (macros + nicknames)
+            limit = self.capacity + (p.NICK_CAPACITY if self._has_nick_bit() else 0)
+            if not 1 <= length <= p.MAX_CHUNK or offset + length > limit:
                 return reply(p.Status.BAD_ARG)
             data = bytes(self.storage[offset:offset + length])
             data += b"\xFF" * (length - len(data))
@@ -311,6 +388,8 @@ class MockDevice(Transport):
             self.next_write_offset = 0
             self.commit_count += 1
             if self.locked:
+                # Overwritten while locked: the old nicknames go too (firmware rule)
+                self._wipe_nicknames()
                 self._init_lock()   # the new config's own pattern decides
             return reply(p.Status.OK)
 
@@ -331,6 +410,7 @@ class MockDevice(Transport):
             if self.board_info is None or not self.board_info.features & p.BOARD_FEATURE_BLE:
                 return reply(p.Status.BAD_CMD)
             self.bonds_cleared += 1
+            self._wipe_nicknames()     # firmware rule: bonds and nicknames go together
             self.connected = False     # reply, then reset: USB comes back
             self._init_lock()
             return reply(p.Status.OK)

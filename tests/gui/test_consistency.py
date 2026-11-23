@@ -85,10 +85,53 @@ def test_flash_ps1():
         assert int(v, 16) == INFO - BASE + 16
 
 
-def test_config_capacity():
+def config_numbers() -> tuple[int, int]:
+    """src/config.h: the CH32V203 macro blob (BLOB_CAPACITY, HELLO capacity)
+    and the key-nickname area (NICK_CAPACITY)."""
     cfg = text(SRC / "config.h")
-    m = re.search(r"#if BOARD_HAL_CH32V20X\s*#define BLOB_CAPACITY (\d+)", cfg)
-    assert m and int(m.group(1)) == BASE + FLASH_SIZE - STORE
+    blob = re.search(r"#if BOARD_HAL_CH32V20X\s*#define BLOB_CAPACITY (\d+)", cfg)
+    nick = re.search(r"#define NICK_CAPACITY (\d+)", cfg)
+    assert blob and nick
+    assert re.search(r"#define STORE_CAPACITY \(BLOB_CAPACITY \+ NICK_CAPACITY\)", cfg)
+    return int(blob.group(1)), int(nick.group(1))
+
+
+def test_config_capacity():
+    """CH32V203 store = macro blob + nicknames = the flash the bootloader keeps."""
+    blob, nick = config_numbers()
+    mk = FW / "Makefile.ch32v203"
+    store_size, nick_size = number(make_var(mk, "STORE_SIZE")), number(make_var(mk, "NICK_SIZE"))
+    assert blob + nick == store_size == BASE + FLASH_SIZE - STORE   # 3584 + 512 = 4096
+    assert nick == nick_size
+    assert "-DBLOB_CAPACITY=$(MACRO_SIZE)" in text(mk)
+    assert make_var(mk, "MACRO_SIZE") == "$(shell expr $(STORE_SIZE) - $(NICK_SIZE))"
+
+
+def test_nickname_area_fits_every_board():
+    """The GUI's largest nickname area (every key at 24 B) fits NICK_CAPACITY."""
+    from gui.core import protocol as p
+    _, nick = config_numbers()
+    for spec in boards.BOARDS:
+        if spec.layout.features & p.BOARD_FEATURE_NICKNAME:
+            assert p.nick_blob_max(spec.layout) <= nick, spec.name
+
+
+def test_nickname_area_placement():
+    """CH32V203: app end <= store < nickname area < flash end. CH573: macros
+    then nicknames in Data-Flash below the BLE slot store (0x7000)."""
+    blob, nick = config_numbers()
+    app_end = APP + (INFO - APP)                       # BOOT_APP_MAX ends at the app info
+    nick_start = STORE + blob
+    assert app_end <= STORE < nick_start < BASE + FLASH_SIZE
+    assert nick_start + nick == BASE + FLASH_SIZE
+    assert nick_start % PAGE == 0 and nick % PAGE == 0
+    ch573_blob = number(make_var(FW / "Makefile.ch573", "STORE_SIZE"))
+    assert "-DBLOB_CAPACITY=$(STORE_SIZE)" in text(FW / "Makefile.ch573")
+    slot = re.search(r"#define SLOT_STORE_ADDR (0x[0-9A-Fa-f]+)", text(SRC / "hal" / "ch573" / "ble_ch573.c"))
+    store_addr = re.search(r"#define STORE_ADDR (\w+)", text(SRC / "hal" / "ch573" / "hal_ch573.c"))
+    assert slot and store_addr
+    assert number(store_addr.group(1)) + ch573_blob + nick <= number(slot.group(1))
+    assert (ch573_blob + nick) % 256 == 0
 
 
 # ---- (b) board files against gui/core/boards.py -----------------------------
@@ -118,10 +161,21 @@ def test_board_file_matches_gui(name):
         assert not hid, "a board with our bootloader needs BOARD_BOOT_KEY"
 
 
+def has_nickname_area(path) -> bool:
+    """Boards with a nickname flash area (user 2026-11-23): CH32V203 (config
+    3584 B + nicknames 512 B) and CH573. Not CH552 (128 B) and not AC6321A
+    (JUZH_3B4, on hold): src/config.h ``#if BOARD_HAL_CH32V20X || BOARD_HAL_CH573``
+    gives NICK_CAPACITY, protocol.c sends the bit when it is not 0."""
+    cfg = text(SRC / "config.h")
+    assert re.search(r"#if BOARD_HAL_CH32V20X \|\| BOARD_HAL_CH573\s*#define NICK_CAPACITY 512", cfg)
+    d = defines(path)
+    return d.get("BOARD_HAL_CH32V20X") == "1" or d.get("BOARD_HAL_CH573") == "1"
+
+
 def hello_features(path) -> int:
     """HELLO byte 5 as firmware/macro_keyboard/src/core/protocol.c builds it:
     BOARD_FEATURES, AUTO_LOCK on lock boards, BATTERY and BLE from BOARD_BATTERY
-    and BOARD_BLE."""
+    and BOARD_BLE, NICKNAME on boards with a nickname area (CH32V203, CH573)."""
     d = defines(path)
     bits = {k: number(v) for k, v in defines(SRC / "config.h").items() if k.startswith("BOARD_FEATURE_")}
 
@@ -146,6 +200,8 @@ def hello_features(path) -> int:
         f |= bits["BOARD_FEATURE_BATTERY"]
     if "BOARD_BLE" in d and value(d["BOARD_BLE"]):
         f |= bits["BOARD_FEATURE_BLE"]
+    if has_nickname_area(path):
+        f |= bits["BOARD_FEATURE_NICKNAME"]
     return f
 
 

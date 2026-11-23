@@ -81,7 +81,7 @@ def test_all_12_keys_edit_save_readback(qapp):
         w.device_view.buttons[s].click()
         assert w.current == s and w.editor.title().startswith(f"키 {names[s]}")
         w.editor.edit.setPlainText(f"key{names[s]}{{ENTER}}")
-        assert w.is_modified(s) and w.device_view.buttons[s].text().startswith(f"{names[s]} *")
+        assert w.is_modified(s) and w.device_view.buttons[s].text().startswith(f"* {names[s]} · ")
     assert w.save_to_device() and not w.has_unsaved()
     assert w.mock.stored_config().slots == [f"key{n}{{ENTER}}" for n in names]
     w.set_slot_text(11, "scratch")
@@ -139,10 +139,10 @@ def test_switch_between_boards(qapp):
 
 
 def test_sayo_2b3_without_rgb(qapp):
-    """SAYO_2B3 HELLO features 0x1E: lock, auto-lock, battery, BLE; no RGB."""
+    """SAYO_2B3 HELLO features 0x3E: lock, auto-lock, battery, BLE, nickname; no RGB."""
     w = window(SAYO_2B3)
     assert w.connect_device()
-    assert w.board.chip_id == 0x73 and w.board.features == 0x1E
+    assert w.board.chip_id == 0x73 and w.board.features == 0x3E
     for s in (3, 0):
         w.lock_editor.input_buttons[s].click()
     assert w.lock_editor.isEnabled() and w.lock_editor.autolock_spin.isEnabled()

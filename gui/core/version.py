@@ -7,7 +7,7 @@ carries a date.
 """
 from __future__ import annotations
 
-VERSION = "1.7.2"
+VERSION = "1.7.3"
 
 
 def build_date() -> str | None:

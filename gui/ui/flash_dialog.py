@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
-from ..core import boards, bootloader, chips, flasher, hidboot
+from ..core import boards, bootloader, chips, flasher, hidboot, wchisp
 from ..core import protocol as p
 
 # Repo build output (tools/build_fw.ps1): the board's own file first, then
@@ -140,7 +140,13 @@ class FirmwareDialog(QDialog):
         self.start_btn.clicked.connect(self.start)
         self.close_btn = QPushButton("닫기")
         self.close_btn.clicked.connect(self.cancel_or_close)
+        # First install (no bootloader of ours yet): wchisp through the ROM bootloader
+        self.install_btn = QPushButton("처음 설치…")
+        self.install_btn.setToolTip("부트로더가 아직 없는 키보드(공장 펌웨어 또는 처음)에 "
+                                    "WCH ROM 부트로더로 부트로더와 앱을 설치합니다 (wchisp)")
+        self.install_btn.clicked.connect(self.first_install)
         buttons = QHBoxLayout()
+        buttons.addWidget(self.install_btn)
         buttons.addStretch(1)
         buttons.addWidget(self.start_btn)
         buttons.addWidget(self.close_btn)
@@ -412,6 +418,8 @@ class FirmwareDialog(QDialog):
         # Changing the board mid-flash would swap the file and the target
         self.board_combo.setEnabled(not busy)
         self.close_btn.setText("취소" if busy else "닫기")
+        self.install_btn.setVisible(wchisp.supports_first_install(self.spec))
+        self.install_btn.setEnabled(not busy)
 
     # ------------------------------------------------------------ upload
     def _default_command(self, hex_path: Path) -> list[str]:
@@ -554,6 +562,27 @@ class FirmwareDialog(QDialog):
             self.stage_label.setStyleSheet(f"font-weight: bold; color: {RED};")
             self.scan_timer.start()
             self._refresh()
+
+    # ------------------------------------------------------------ first install
+    def make_install_dialog(self):
+        from .install_dialog import FirstInstallDialog
+        return FirstInstallDialog(self.spec, self)
+
+    def first_install(self) -> bool:
+        """[처음 설치…]: the board picked here, in its own window. The chip list
+        is not scanned meanwhile (the app step opens our bootloader itself)."""
+        if self.running or not wchisp.supports_first_install(self.spec):
+            return False
+        self.scan_timer.stop()
+        dialog = self.make_install_dialog()
+        try:
+            dialog.exec()
+        finally:
+            self.scan()
+            self.scan_timer.start()
+        if dialog.succeeded:
+            self._append(f"처음 설치 완료: {dialog.message}")
+        return dialog.succeeded
 
     # ------------------------------------------------------------ closing
     def cancel_or_close(self) -> None:

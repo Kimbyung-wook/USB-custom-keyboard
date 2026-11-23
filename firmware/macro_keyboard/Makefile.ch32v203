@@ -17,8 +17,12 @@ PERIPH := $(EXAM)/SRC/Peripheral
 SDK_LD := $(EXAM)/SRC/Ld/Link.ld
 BOARD ?= SAYO_3X3
 BOOTLOADER ?= 1
-# Config storage at the end of the 64 KB flash (src/config.h BLOB_CAPACITY)
+# Config storage at the end of the 64 KB flash (the bootloader keeps this whole
+# region). It holds the macro blob (MACRO_SIZE, src/config.h BLOB_CAPACITY) then
+# the key-nickname area (NICK_SIZE); STORE_SIZE = MACRO_SIZE + NICK_SIZE.
 STORE_SIZE := 4096
+NICK_SIZE := 512
+MACRO_SIZE := $(shell expr $(STORE_SIZE) - $(NICK_SIZE))
 ifeq ($(BOOTLOADER),1)
 # 0x2000..0xEEFF; app info page at 0xEF00 (src/hal/ch32v203/boot_layout.h)
 IMAGE_MAX := 52992
@@ -41,7 +45,7 @@ SIZE := $(PREFIX)size
 WCHISP ?= $(or $(MK_WCHISP),wchisp)
 
 ARCH := -march=rv32imac_zicsr_zifencei -mabi=ilp32 -msmall-data-limit=8
-DEFS := -DSYSCLK_FREQ_48MHz_HSI -DBOARD_$(BOARD) -DBLOB_CAPACITY=$(STORE_SIZE) -DBOOTLOADER=$(BOOTLOADER) $(EXTRA_DEFS)
+DEFS := -DSYSCLK_FREQ_48MHz_HSI -DBOARD_$(BOARD) -DBLOB_CAPACITY=$(MACRO_SIZE) -DBOOTLOADER=$(BOOTLOADER) $(EXTRA_DEFS)
 CFLAGS := $(ARCH) $(DEFS) -MMD -MP -Os -g -ffunction-sections -fdata-sections -Wall -Wextra -Wno-unused-parameter
 ASFLAGS := $(ARCH) -x assembler-with-cpp
 USBD := src/hal/ch32v203/usb

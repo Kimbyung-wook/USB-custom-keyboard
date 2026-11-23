@@ -24,7 +24,7 @@
 | 0x03000 ~ 0x6FFFF | 446,464 B | 앱(시작 주소 0x3000) |
 
 - 코드 플래시는 4 KB 단위로 지움, 쓰기 버퍼 256 B
-- Data-Flash(32 KB, 따로)는 안 건드림: 앱 설정과 BLE 본딩 영역이 여기 있음 → 업데이트해도 유지
+- Data-Flash(32 KB, 따로)는 안 건드림: 앱 설정(매크로 0~2,047, 키 별명 2,048~2,559)과 BLE 본딩 영역이 여기 있음 → 업데이트해도 유지
 - 앱은 링크 스크립트의 `ORIGIN`만 0x3000으로 바꾸면 됨(SDK 시작 코드 그대로)
 - Makefile과 `mkfull.py`는 숫자를 `boot_layout.h`에서 읽음
 
@@ -64,7 +64,7 @@
 
 ## 설치·업데이트
 
-- 보통은 `tools\flash.ps1 -Board sayo_2b3`(업데이트) / `-Full`(처음 설치·복구). 아래는 그 스크립트가 하는 일과 직접 하는 방법
+- 보통은 `tools\flash.ps1 -Board sayo_2b3`(업데이트) / `-Full`(처음 설치·복구). 처음 설치는 GUI 업데이트 창 [처음 설치…]도 됨(동의 → PB22·SW1 → [설치 시작], 남은 시간 표시, wchisp는 따로 설치, [MANUAL](MANUAL.md#처음-설치-공장-펌웨어)). 아래는 그 스크립트가 하는 일과 직접 하는 방법
 
 ### 처음 설치·복구 (ROM 부트로더, wchisp)
 
@@ -117,5 +117,6 @@ uv run python -m gui.core.hidboot run
 
 ## 이력
 
+- 2026-11-23: 키 별명 512 B(Data-Flash 2,048~2,559, 앱 1.7.3), GUI [처음 설치…]
 - 2026-11-14: `build_fw.ps1`·`flash.ps1 -Board sayo_2b3`(-Full은 UID 확인) 반영, 별칭은 보드 목록 `aliases`로
 - 2026-11-13: 문서 만듦(BOOTLOADER_CH32V203.md의 CH573 절을 옮겨 늘림). 보드 이름 SAYO_2B3(옛 이름 BT_2X3)

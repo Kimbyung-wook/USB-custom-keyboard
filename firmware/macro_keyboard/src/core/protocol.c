@@ -24,6 +24,14 @@
 #else
 #define FEATURE_BLE 0
 #endif
+// Key nicknames (GUI labels) are stored in their own store area and carried by
+// the NICK commands (READ_NICK/WRITE_NICK/COMMIT_NICK). Advertised on boards
+// with room for that area (NICK_CAPACITY, not the 128-byte CH552).
+#if NICK_CAPACITY
+#define FEATURE_NICKNAME BOARD_FEATURE_NICKNAME
+#else
+#define FEATURE_NICKNAME 0
+#endif
 // HELLO's name field is a fixed 8 bytes, deliberately not NUL-terminated (an
 // 8-character BOARD_NAME fills it exactly). Tell GCC so with the nonstring
 // attribute; SDCC (CH552) has no __attribute__, so leave it empty there.
@@ -37,7 +45,7 @@ __code struct {
   char name[8] MK_NONSTRING;
 } boardInfo = {{BOARD_INFO_VERSION, BOARD_CHIP_ID, BOARD_KEYS, BOARD_KNOBS,
                 BOARD_ROWS,
-                BOARD_FEATURES | FEATURE_BATTERY | FEATURE_BLE |
+                BOARD_FEATURES | FEATURE_BATTERY | FEATURE_BLE | FEATURE_NICKNAME |
                     ((BOARD_FEATURES & BOARD_FEATURE_LOCK) ? BOARD_FEATURE_AUTO_LOCK : 0),
                 0},
                BOARD_NAME};
@@ -106,7 +114,10 @@ uint8_t protocol_poll(void) {
       status = ST_LOCKED;
       break;
     }
-    if (len == 0 || len > PROTO_MAX_CHUNK || offset + len > BLOB_CAPACITY) {
+    // Up to STORE_CAPACITY, not BLOB_CAPACITY: lets the GUI read back an old
+    // (pre-1.7.3) macro blob that reaches past BLOB_CAPACITY. A normal blob ends
+    // within BLOB_CAPACITY, so this never exposes the nickname area on its own.
+    if (len == 0 || len > PROTO_MAX_CHUNK || offset + len > STORE_CAPACITY) {
       status = ST_BAD_ARG;
       break;
     }
@@ -136,6 +147,15 @@ uint8_t protocol_poll(void) {
     } else {
       status = storage_commit(U16(req[2], req[3]), U16(req[4], req[5]));
       if (status == ST_OK) {
+#if NICK_CAPACITY
+        // A macro overwrite while locked (someone replacing the config without
+        // the pattern) also wipes the nicknames, so the old key names cannot be
+        // read after the new owner sets their own pattern. An unlocked save (the
+        // owner, or an old GUI that does not know nicknames) keeps them.
+        if (lock_locked()) {
+          storage_nick_wipe();
+        }
+#endif
         lock_config_changed();
         event = PROTO_EVT_SAVED;
       }
@@ -173,7 +193,54 @@ uint8_t protocol_poll(void) {
   // Clear BLE pairing (erase-only): fine while locked, like WRITE/COMMIT. The
   // reply carries no bond data; app.c flushes it, then clears and resets.
   case CMD_CLEAR_BONDS:
+#if NICK_CAPACITY
+    storage_nick_wipe(); // a factory reset clears the key names too
+#endif
     event = PROTO_EVT_FACTORY;
+    break;
+#endif
+
+#if NICK_CAPACITY
+  // Key nicknames: like READ/WRITE/COMMIT but for the nickname area. All refused
+  // while locked (the names are the owner's; a new device starts them empty).
+  case CMD_READ_NICK: {
+    __data uint16_t offset = U16(req[2], req[3]);
+    __data uint8_t len = req[4];
+    if (lock_locked()) {
+      status = ST_LOCKED;
+      break;
+    }
+    if (len == 0 || len > PROTO_MAX_CHUNK || offset + len > NICK_CAPACITY) {
+      status = ST_BAD_ARG;
+      break;
+    }
+    res[3] = req[2];
+    res[4] = req[3];
+    res[5] = len;
+    for (__data uint8_t i = 0; i < len; i++) {
+      res[6 + i] = storage_nick_read_byte(offset + i);
+    }
+    break;
+  }
+
+  case CMD_WRITE_NICK:
+    if (lock_locked()) {
+      status = ST_LOCKED;
+    } else if (macro_busy()) {
+      status = ST_BUSY;
+    } else {
+      status = storage_nick_stage_write(U16(req[2], req[3]), req[4], req + 5);
+    }
+    break;
+
+  case CMD_COMMIT_NICK:
+    if (lock_locked()) {
+      status = ST_LOCKED;
+    } else if (macro_busy()) {
+      status = ST_BUSY;
+    } else {
+      status = storage_nick_commit(U16(req[2], req[3]), U16(req[4], req[5]));
+    }
     break;
 #endif
 
