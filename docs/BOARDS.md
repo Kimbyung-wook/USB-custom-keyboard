@@ -67,7 +67,7 @@
 | **SAYO_2X6** | 자체 HID (USB `1209:C55E`) | **키 7**(왼쪽 아래, PA7) | BOOT 브리지 + `flash.ps1 -Board sayo_2x6 -Full` → 키 7 누른 채 다시 꽂기 | GUI(hidboot), `flash.ps1 -Board sayo_2x6` | `ch32v203/macro_keyboard-SAYO_2X6.bin` |
 | **SAYO_2B3** | 자체 HID (USB `1209:C55E`) | **키 4**(왼쪽 아래, PA9) **누른 채 SW1 켜기** | `flash.ps1 -Board sayo_2b3 -Full` 먼저 실행 → PB22-GND + SW1 켜기(ROM 6~15초) | GUI(hidboot), `flash.ps1 -Board sayo_2b3` | `ch573/macro_keyboard-SAYO_2B3.bin` |
 
-- 모든 보드: 잠금 풀린 키보드는 GUI [업데이트 모드로 전환] 단추(BOOT 명령)으로 키 없이 진입. 업데이트 모드 LED는 **보라**(SAYO_2B3는 빨강 L5 깜빡임)
+- 모든 보드: 잠금 풀린 키보드는 GUI [업데이트 모드로 전환] 단추(BOOT 명령)으로 키 없이 진입. 업데이트 모드 LED는 **보라**(SAYO_2B3는 빨강 L5 깜빡임). MK6K1NL은 키 D로 들어가면 LED가 꺼진 채(ROM 부트로더가 바로 들어감), 보라는 [업데이트 모드로 전환]일 때만
 - 펌웨어 파일 위치: `firmware/macro_keyboard/build/` (`tools\build_fw.ps1 -Board <보드>`)
 - 앱 USB: 모든 보드 `1209:C55D`
 - 펌웨어 최대 크기: CH552 14,336바이트, CH32V203 52,992바이트(앱 영역, [플래시 배치](BOOTLOADER_CH32V203.md)), CH573 446,464바이트([플래시 배치](BOOTLOADER_CH573.md#플래시-배치-448-kb-boot_layouth))
@@ -110,3 +110,4 @@
 - 2026-11-17: MK6K1N·MK6K1NL을 MK6K1NL 하나로(옛 이름은 별칭)
 - 2026-11-20: 키 배치 그림에 SAYO_2X6·SAYO_2B3 추가
 - 2026-11-23: 저장 용량을 1.7.3 값으로(CH32V203 3584바이트, 키 별명 512바이트)
+- 2026-11-23: MK6K1NL 키 D 진입 때 LED 꺼진 채

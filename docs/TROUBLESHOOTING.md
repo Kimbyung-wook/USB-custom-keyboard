@@ -145,6 +145,7 @@ Arduino15/packages/CH55xDuino/tools/MCS51Tools/2026.07.10/wrapper/sdcc.sh: line 
 |---|---|
 | 증상 | 부트로더로 인식된 뒤 업로드 시작 전에 장치가 사라짐. `usb_monitor.ps1 -History` 기준 연결 23:32:35, 분리 23:32:40처럼 약 5초 |
 | 조치 | `tools/flash.ps1`을 먼저 실행해 두고 키보드를 꽂음. 부트로더가 나타나는 즉시 업로드 시작 |
+| LED | MK6K1NL을 키 D로 진입시키면 LED는 **꺼진 채**가 정상(ROM 부트로더가 바로 들어가 우리 펌웨어가 안 돎). 보라는 GUI [업데이트 모드로 전환]일 때만. 보라가 안 켜졌다고 진입 실패는 아님 |
 
 ```powershell
 .\tools\flash.ps1 -Hex tests\hw\mk6k1n\test_pinmap\build\CH55xDuino.mcs51.ch552\test_pinmap.ino.hex
@@ -221,7 +222,7 @@ Arduino15/packages/CH55xDuino/tools/MCS51Tools/2026.07.10/wrapper/sdcc.sh: line 
 - 업데이트 모드는 두 가지
   - **자체 부트로더**(보통): 진입 키(9키: 키 7, 8키: 키 5) 누른 채 꽂기 또는 [업데이트 모드로 전환]. LED 보라, `1209:C55E` HID(드라이버 불필요)
   - **ROM 부트로더**(처음 설치·복구): BOOT 브리지(BOOT1 실크 아래 패드 2개) 이은 채 꽂기. wchisp, `-Full`
-- 보라가 안 켜짐: 부트로더가 아직 없음(공장 펌웨어, 예전 펌웨어) → 처음 설치 ([MANUAL 8장](MANUAL.md#처음-설치-공장-펌웨어))
+- 보라가 안 켜짐(CH32V203 보드만 해당, MK6K1NL은 키 D 진입 때 꺼진 채가 정상 [2-2](#2-2-부트로더가-약-5초-만에-사라짐)): 부트로더가 아직 없음(공장 펌웨어, 예전 펌웨어) → 처음 설치 ([MANUAL 8장](MANUAL.md#처음-설치-공장-펌웨어))
 - 보라인데 칩 표에 없음: `uv run python -m gui.core.hidboot info`로 확인. 다른 HID 프로그램 닫기
 - 진입 키를 안 눌러도 보라: 앱 정보가 없거나 틀림(장입이 끊김) → 다시 장입
 - `wchisp`가 못 찾으면: 브리지 접촉 확인, ROM 부트로더 장치에 WinUSB 드라이버(Zadig) 설치
