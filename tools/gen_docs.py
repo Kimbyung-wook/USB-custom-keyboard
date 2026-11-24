@@ -64,7 +64,11 @@ def gen_boards() -> str:
     for spec in boards.BOARDS:
         d = rf.defines(files[spec.name])
         b = spec.layout
-        first = code(spec.flash_text) if spec.hidboot else spec.factory_boot
+        # hidboot boards (CH32V203·CH573) are first-installed from the GUI's
+        # [처음 설치…] button; the flash.ps1 -Full script is the fallback. CH552
+        # has no GUI first-install flow, so it keeps its factory_boot text.
+        first = (f"GUI [처음 설치…] 또는 {code(spec.flash_text)}"
+                 if spec.hidboot else spec.factory_boot)
         rows.append([f"{spec.name}", spec.chip_name, f"{b.keys} / {b.knobs} / {b.rows}",
                      led_text(d), f"키 {spec.boot_key}" if spec.boot_key else "-", first,
                      code(f"firmware/macro_keyboard/build/{spec.firmware_file}")])

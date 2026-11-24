@@ -184,19 +184,19 @@ class Board:
 | 보드 | 칩 | 키 / 노브 / 줄 | LED | 업데이트 진입 | 처음 설치 | 펌웨어 파일 |
 |---|---|---|---|---|---|---|
 | MK6K1NL | CH552 | 6 / 1 / 2 | 키마다 WS2812 6개 | 키 D | 제조사 펌웨어가 있으면 키 E를 누른 채 꽂으세요. 키로 들어가지 않으면(장입 실패 뒤 등) 칩 12번(D+)과 16번(3V3) 핀 사이에 1.5~2kΩ 저항을 댄 채 꽂으세요 (docs/TROUBLESHOOTING.md 2-1, 2-3) | `firmware/macro_keyboard/build/macro_keyboard-MK6K1NL.hex` |
-| SAYO_3X3 | CH32V203 | 9 / 0 / 3 | 키마다 RGB LED 9개 (PWM) | 키 7 | `tools\flash.ps1 -Board sayo_3x3 -Full` | `firmware/macro_keyboard/build/ch32v203/macro_keyboard-SAYO_3X3.bin` |
-| SAYO_2X4 | CH32V203 | 8 / 0 / 2 | 키마다 RGB LED 8개 (PWM) | 키 5 | `tools\flash.ps1 -Board sayo_2x4 -Full` | `firmware/macro_keyboard/build/ch32v203/macro_keyboard-SAYO_2X4.bin` |
-| SAYO_2X6 | CH32V203 | 12 / 0 / 2 | 키마다 RGB LED 12개 (PWM) | 키 7 | `tools\flash.ps1 -Board sayo_2x6 -Full` | `firmware/macro_keyboard/build/ch32v203/macro_keyboard-SAYO_2X6.bin` |
-| SAYO_2B3 | CH573 | 6 / 0 / 2 | 키 LED 없음, 단색 상태 LED 6개 | 키 4 | `tools\flash.ps1 -Board sayo_2b3 -Full` | `firmware/macro_keyboard/build/ch573/macro_keyboard-SAYO_2B3.bin` |
+| SAYO_3X3 | CH32V203 | 9 / 0 / 3 | 키마다 RGB LED 9개 (PWM) | 키 7 | GUI [처음 설치…] 또는 `tools\flash.ps1 -Board sayo_3x3 -Full` | `firmware/macro_keyboard/build/ch32v203/macro_keyboard-SAYO_3X3.bin` |
+| SAYO_2X4 | CH32V203 | 8 / 0 / 2 | 키마다 RGB LED 8개 (PWM) | 키 5 | GUI [처음 설치…] 또는 `tools\flash.ps1 -Board sayo_2x4 -Full` | `firmware/macro_keyboard/build/ch32v203/macro_keyboard-SAYO_2X4.bin` |
+| SAYO_2X6 | CH32V203 | 12 / 0 / 2 | 키마다 RGB LED 12개 (PWM) | 키 7 | GUI [처음 설치…] 또는 `tools\flash.ps1 -Board sayo_2x6 -Full` | `firmware/macro_keyboard/build/ch32v203/macro_keyboard-SAYO_2X6.bin` |
+| SAYO_2B3 | CH573 | 6 / 0 / 2 | 키 LED 없음, 단색 상태 LED 6개 | 키 4 | GUI [처음 설치…] 또는 `tools\flash.ps1 -Board sayo_2b3 -Full` | `firmware/macro_keyboard/build/ch573/macro_keyboard-SAYO_2B3.bin` |
 <!-- /gen:boards -->
 
 - 표는 `tools/gen_docs.py`가 `gui/core/boards.py`에서 만듦
 - MK6K1NL: 6키 + 노브 1개, 키마다 LED(옛 이름 MK6K1N, 별칭)
 - SAYO_3X3: 9키(3x3), SAYO_2X4: 8키(2x4). 둘 다 노브 없음, 키별 RGB LED
-- 진입: CH552 보드는 ROM 부트로더 진입 핀 P1.5(키 D). CH32V203 보드는 자체 부트로더(진입 키), 처음 설치는 BOOT 브리지
+- 진입: CH552 보드는 ROM 부트로더 진입 핀 P1.5(키 D). CH32V203 보드는 자체 부트로더(진입 키), 처음 설치는 BOOT 브리지 + GUI [처음 설치…] (실기 확인 전) 또는 `-Full`
 - SAYO_2B3(CH573, 6키 블루투스): 앱 HELLO는 칩 `0x73`, 키 6 / 노브 0 / 2줄, 이름 `SAYO_2B3`, 기능 비트 `0x3E`(패턴 암호·배터리·설정 슬롯·블루투스·키 별명, 1.7.2까지 `0x1E`)(보드 헤더 `firmware/macro_keyboard/src/hal/ch573/sayo_2b3.h`)
   - 업데이트 진입: 키 4를 누른 채 **SW1 켜기**(USB를 꽂는 게 아님). 보드 목록 `power_switch="SW1"`으로 안내·재진입 문구가 "SW1을 껐다가 … 켜세요"로 바뀜, `boot_led`로 "L5 빨강 LED가 깜빡입니다"
-  - 처음 설치: `tools\flash.ps1 -Board sayo_2b3 -Full`을 먼저 실행한 뒤 PB22-GND + SW1 켜기(ROM 부트로더는 6~15초 뒤 빠져나감)
+  - 처음 설치: GUI 업데이트 창의 **[처음 설치…]** 먼저(실기 확인 전, [REQ-BOOT-07](REQUIREMENTS.md#boot-부트로더장입)): 동의 체크 → PB22-GND + SW1 켜기 → 바로 [설치 시작]. 스크립트는 그다음: `tools\flash.ps1 -Board sayo_2b3 -Full`을 먼저 실행한 뒤 PB22-GND + SW1 켜기(ROM 부트로더는 6~15초 뒤 빠져나감). wchisp는 따로 설치(GPL-2.0이라 GUI에 동봉 안 함)
   - 이미 설치된 자체 부트로더는 옛 이름 `BT_2X3`을 알림 → 이 보드의 `aliases`로 같은 보드로 봄(기판 확인: 이 상태로 `hidboot` SAYO_2B3 앱 장입 성공, 2026-11-13~14)
 - 준비 중 목록 `PREPARING`(`gui/core/boards.py`): 펌웨어 보드 헤더가 아직 GUI 표에 없는 보드. 메인 창 보드 목록·`find`는 `ALL_BOARDS`(= `BOARDS` + `PREPARING`), 위 생성 표는 `BOARDS`만. 헤더가 생기면 `BOARDS`로 옮김
   - JUZH_3B4(JieLi AC6321A): 키 12 / 노브 2 / 3줄, 노브는 오른쪽 열(`knob_column`), 노브 사이 BT 슬롯 LED 3개(`knob_leds`), 세로 보기 가능(`rotatable`). HELLO 칩 ID 미정(보드 정의 0, 펌웨어도 0). 업데이트는 ROM UBOOT(`jieli`, [보드 문서](board/BOARD_KEY12_JUZHEN_V01.md#5-부팅장입))
@@ -310,6 +310,7 @@ class Board:
 | 2026-11-14 | SAYO_2B3 보드 목록 등록(SW1 진입 안내, 별칭 `BT_2X3`을 `aliases`로). 기능 비트 bit2 = 배터리 상태 명령(`0x07`) |
 | 2026-11-16 | 기능 비트 bit4 = 블루투스(페어링 지우기 명령 `0x08`), SAYO_2B3 `0x1E` |
 | 2026-11-23 | 기능 비트 bit5 = 키 별명(1.7.3): SAYO_3X3·2X4·2X6 `0x2B`, SAYO_2B3 `0x3E`. CH32V203 블롭 최대 3584 |
+| 2026-11-24 | 처음 설치 안내: GUI [처음 설치…] 먼저(실기 확인 전), `-Full`은 그다음, wchisp 따로 설치(GPL-2.0, 동봉 안 함) |
 | 2026-11-13 | 준비 중 CH573 보드 SAYO_2B3: 칩 ID `0x73`, 자체 부트로더 HELLO(45 = 칩, 21~28 = UID), 옛 이름 `BT_2X3` 별칭(`PENDING_ALIASES`). 칩 표에 CH573 추가, 보드 목록 등록 전 |
 | 2026-11-07 | CH32V203 칩 ID `0x19` 확인(wchisp `0x3019`). CH32V203 보드는 맞지 않는 `.bin`을 지우기 전에 거부(`--force`로만). CH552 보드의 "노브를 누른 채 꽂기" 진입 없앰. 진행 순서 **5~6번 완료**: 8키·9키 모두 CH32V203C8U6, 펌웨어 이식과 자체 HID 부트로더 ([PORT_CH32V203.md](old/PORT_CH32V203.md)) |
 | 2026-10-31 | 진행 순서 **1~4번 완료**. 두 번째 보드 **MK6K1NL**(키마다 LED, 펌웨어·GUI 1.5.0) 추가. GUI 1.6.0: 업데이트 창에 **장입할 보드** 선택(처음 설치 포함). 펌웨어 HAL 분리([펌웨어 README 코드 구조](../firmware/macro_keyboard/README.md#코드-구조)). 보드별 값은 [BOARDS.md](BOARDS.md) |

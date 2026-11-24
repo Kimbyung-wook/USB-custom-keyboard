@@ -154,7 +154,9 @@
 ## 5. 부팅·장입
 
 - 평소 업데이트: **자체 HID 부트로더**. **키 4를 누른 채 SW1 켜기** 또는 앱의 BOOT 명령 → `hidboot` (아래 "자체 부트로더")
-- 처음 설치·복구: ROM 부트로더. USB를 꽂은 채 **PB22를 GND에 대고 SW1 켜기** → `4348:55E0`(BTVER 02.90) → wchisp로 첫 설치 이미지(부트로더 + 앱). 절차: [BOOTLOADER_CH573.md](../BOOTLOADER_CH573.md#설치업데이트)
+- 처음 설치·복구: ROM 부트로더. USB를 꽂은 채 **PB22를 GND에 대고 SW1 켜기** → `4348:55E0`(BTVER 02.90). wchisp는 따로 설치(GPL-2.0이라 GUI에 동봉 안 함)
+  - GUI 업데이트 창의 **[처음 설치…]** 먼저 (실기 확인 전, [REQ-BOOT-07](../REQUIREMENTS.md#boot-부트로더장입)): 동의 체크 → PB22-GND + SW1 켜기 → 바로 [설치 시작] → 칩 확인과 첫 설치 이미지(부트로더 + 앱) 쓰기를 이어서 함
+  - 스크립트·wchisp: `tools\flash.ps1 -Board sayo_2b3 -Full`을 먼저 실행한 뒤 PB22-GND + SW1 켜기 → wchisp로 첫 설치 이미지(부트로더 + 앱). 절차: [BOOTLOADER_CH573.md](../BOOTLOADER_CH573.md#설치업데이트)
   - 키 1~6 중 PB22에 이어진 키는 없어 보임 → 점퍼로 GND에 댐
   - 통신이 없으면 약 6~15초 뒤 앱으로 돌아감
   - 다운로드 설정 핀: WCHISPTool 기본 PB22, PB11로도 바꿀 수 있음
@@ -210,6 +212,7 @@
 - 2026-11-13: 자체 부트로더 설치. USB를 인터럽트 방식·모르는 GET_DESCRIPTOR 0 B 응답으로 고쳐 Windows 코드 10 해결
 - 2026-11-13: 동글 펌웨어·동글 핀 시험 펌웨어 빌드(미장입). 전원·배터리 측정
 - 2026-11-13: 동글 세부와 공장 동글 USB·HID 기록을 [BOARD_DONGLE_CH582.md](BOARD_DONGLE_CH582.md)로 옮기고 요약만 둠
+- 2026-11-24: 처음 설치: GUI [처음 설치…] 먼저(실기 확인 전), `-Full` 스크립트·wchisp는 그다음, wchisp 따로 설치(GPL-2.0)
 
 ## 6. 본 펌웨어에서의 동작
 
