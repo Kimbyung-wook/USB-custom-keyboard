@@ -23,6 +23,7 @@ from gui.core import boards
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
+import doc_sync  # noqa: E402
 import gen_docs  # noqa: E402
 
 DOCS = gen_docs.md_files()
@@ -148,7 +149,7 @@ def board_problems() -> list[str]:
 # ---- CHANGELOG --------------------------------------------------------------
 
 # The form CHANGELOG.md itself sets out ("양식 규칙")
-AREAS = "펌웨어|부트로더|GUI|도구|테스트|문서|저장소"
+AREAS = "펌웨어|부트로더|GUI|도구|테스트|문서|저장소|확인"
 UNRELEASED_ITEM = re.compile(
     rf"^- \[({AREAS})\] (.+?) — 문서 영향: (없음|[^ ,]+(?:, [^ ,]+)*) — 반영: (☐|☑)$")
 RELEASED_ITEM = re.compile(rf"^- \[({AREAS})\] (.+)$")
@@ -203,13 +204,29 @@ def changelog_problems() -> list[str]:
     return out
 
 
+# ---- VERIFY_LOG.md (실기 확인 기록) agrees with REQUIREMENTS.md ---------------
+# tools/doc_sync.py does the parsing; the file is treated as absent (no
+# problems) until the doc session creates it.
+
+
+def verify_log_problems() -> list[str]:
+    return doc_sync.problems()[0]
+
+
+def test_verify_log_warnings():
+    """A 기판 확인됨 that names no board cannot be cross-checked: warn, do not fail."""
+    for w in doc_sync.problems()[1]:
+        warnings.warn(w)
+
+
 # ---- the checks, with the problems known when they were added ----------------
 
+CHECKS = [link_problems, path_problems, board_problems, changelog_problems, verify_log_problems]
 KNOWN: set[str] = set()
 
 
-@pytest.mark.parametrize("find", [link_problems, path_problems, board_problems, changelog_problems],
-                         ids=["links", "paths", "boards", "changelog"])
+@pytest.mark.parametrize("find", CHECKS,
+                         ids=["links", "paths", "boards", "changelog", "verify_log"])
 def test_docs(find):
     found = set(find())
     new = sorted(found - KNOWN)
@@ -218,5 +235,5 @@ def test_docs(find):
 
 def test_known_problems_still_there():
     """A fixed problem leaves KNOWN, so the list never hides a new one."""
-    found = set(link_problems() + path_problems() + board_problems() + changelog_problems())
+    found = set().union(*(set(find()) for find in CHECKS))
     assert not sorted(KNOWN - found), "fixed, remove from KNOWN:\n" + "\n".join(sorted(KNOWN - found))

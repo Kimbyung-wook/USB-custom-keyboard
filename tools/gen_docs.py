@@ -28,6 +28,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
+import doc_sync  # noqa: E402
 import repo_facts as rf  # noqa: E402
 from gui.core import boards, chips, version  # noqa: E402
 
@@ -152,7 +153,8 @@ def gen_pins(name: str) -> str:
 
 
 def generator(name: str) -> Callable[[], str]:
-    fixed = {"boards": gen_boards, "versions": gen_versions, "chips": gen_chips}
+    fixed = {"boards": gen_boards, "versions": gen_versions, "chips": gen_chips,
+             "verify_matrix": doc_sync.verify_matrix}
     if name in fixed:
         return fixed[name]
     if name.startswith("pins-"):
@@ -161,7 +163,7 @@ def generator(name: str) -> Callable[[], str]:
 
 
 def region_names() -> list[str]:
-    return ["boards", "versions", "chips"] + [f"pins-{b.name}" for b in boards.BOARDS]
+    return ["boards", "versions", "chips", "verify_matrix"] + [f"pins-{b.name}" for b in boards.BOARDS]
 
 
 # ---- files ------------------------------------------------------------------
