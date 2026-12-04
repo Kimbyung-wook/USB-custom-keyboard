@@ -1,0 +1,62 @@
+# doc-sync 설정(사용자 스킬 /doc-sync). 절차: docs/DOC_SYNC.md
+[project]
+root = "."
+language = "ko"
+default_role = "PM"
+
+[[roles]]
+role = "사용자 파일(커밋 안 함)"
+globs = ["macro-keyboard.json"]
+
+[[roles]]
+role = "펌웨어"
+globs = ["tests/gui/test_docs.py", "tests/gui/test_consistency.py", "tests/gui/test_doc_check.py", "tests/gui/test_host_firmware.py", "tests/gui/test_dongle_host.py"]
+
+[[roles]]
+role = "GUI"
+globs = ["gui/*", "tests/gui/*"]
+
+[[roles]]
+role = "문서"
+globs = ["*.md", "docs/*"]
+
+[[roles]]
+role = "펌웨어"
+globs = ["firmware/*", "tools/*", "tests/*"]
+
+[changelog]
+path = "CHANGELOG.md"
+unreleased_heading = "미출시"
+todo_suffix = "반영: ☐"
+item_prefix = "- ["
+
+[requirements]
+path = "docs/REQUIREMENTS.md"
+id_pattern = 'REQ-[A-Z]+-\d+'
+status_column = -1
+segment_separator = " · "
+confirm_prefixes = ["확인", "기판 확인됨"]
+
+[verify_log]
+path = "docs/VERIFY_LOG.md"
+results = ["통과", "부분", "실패"]
+checked_results = ["통과", "부분"]
+unknown_date = "이전"
+columns = { date = 0, target = 1, ids = 2, scope = 3, result = 4, note = 5 }
+
+[targets]
+names = ["MK6K1NL", "SAYO_3X3", "SAYO_2X4", "SAYO_2X6", "SAYO_2B3"]
+short_prefixes = []
+
+[verify_matrix]
+region = "verify_matrix"
+
+[[generated]]
+name = "gen_docs"
+command = ["uv", "run", "python", "tools/gen_docs.py", "--check"]
+timeout = 180
+
+[[aggregates]]
+name = "작업 시간 집계"
+path = "docs/WORK_TIME.md"
+pattern = '(\d{4}-\d{2}-\d{2})\s*집계'
