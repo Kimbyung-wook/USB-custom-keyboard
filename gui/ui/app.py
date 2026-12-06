@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..core import backup, boards, macro
+from ..core.edit_state import EditState
 from ..core import protocol as p
 from ..core.device import DeviceClient, DeviceError, DeviceStatusError, NotConnectedError
 from ..core.transport import HidTransport, MockDevice, Transport, TransportError
@@ -48,7 +49,24 @@ SAMPLE_SLOTS = [
 ]
 
 
+def _state_attr(name: str) -> property:
+    """A MainWindow attribute kept in its EditState (tests and tools use window.slots etc.)."""
+    return property(lambda self: getattr(self.state, name),
+                    lambda self, value: setattr(self.state, name, value))
+
+
 class MainWindow(QMainWindow):
+    # The edit state (gui/core/edit_state.py), reachable under the old names
+    board = _state_attr("board")          # layout of the connected (or last) keyboard
+    slots = _state_attr("slots")
+    baseline = _state_attr("baseline")    # what the device holds
+    nicknames = _state_attr("nicknames")
+    nickname_baseline = _state_attr("nickname_baseline")
+    lock = _state_attr("lock")
+    lock_baseline = _state_attr("lock_baseline")
+    autolock = _state_attr("autolock")    # auto-lock minutes, 0 = never
+    autolock_baseline = _state_attr("autolock_baseline")
+
     def __init__(self, connect_fn: Callable[[], Transport], *, auto_reconnect: bool = True,
                  mock_label: str = "", settings: QSettings | None = None):
         super().__init__()
@@ -60,17 +78,9 @@ class MainWindow(QMainWindow):
 
         self._connect_fn = connect_fn
         self.client: DeviceClient | None = None
-        self.board = p.DEFAULT_BOARD     # layout of the connected (or last) keyboard
+        # Slots, nicknames, pattern, auto-lock and their baselines (no Qt)
+        self.state = EditState(p.DEFAULT_BOARD)
         self.board_identified = False    # that keyboard sent its board info (HELLO)
-        self.slots: list[str] = [""] * self.board.slot_count
-        self.baseline: list[str] = [""] * self.board.slot_count   # what the device holds
-        # Per-key nicknames (boards with the nickname bit; empty otherwise)
-        self.nicknames: list[str] = [""] * self.board.slot_count
-        self.nickname_baseline: list[str] = [""] * self.board.slot_count
-        self.lock: list[int] = []
-        self.lock_baseline: list[int] = []
-        self.autolock = 0                 # auto-lock minutes, 0 = never
-        self.autolock_baseline = 0
         self.current = 0
         self._countdown = 0
         self._flashing = False
@@ -250,20 +260,19 @@ class MainWindow(QMainWindow):
         return self.connected and self.client.info.supports_nicknames and not self.device_locked
 
     def is_modified(self, slot: int) -> bool:
-        return (self.slots[slot] != self.baseline[slot]
-                or self.nicknames[slot] != self.nickname_baseline[slot])
+        return self.state.is_modified(slot)
 
     def lock_modified(self) -> bool:
-        return self.lock != self.lock_baseline or self.autolock != self.autolock_baseline
+        return self.state.lock_modified()
 
     def has_unsaved(self) -> bool:
-        return self.lock_modified() or any(self.is_modified(i) for i in range(len(self.slots)))
+        return self.state.has_unsaved()
 
     def blob_size(self) -> int:
-        return p.blob_size(self.slots, self.lock, self.autolock)
+        return self.state.blob_size()
 
     def invalid_slots(self) -> list[int]:
-        return [i for i, s in enumerate(self.slots) if not macro.parse(s).ok]
+        return self.state.invalid_slots()
 
     def _refresh_all(self) -> None:
         for i in range(len(self.slots)):
@@ -408,7 +417,7 @@ class MainWindow(QMainWindow):
         self.set_slot_text(self.current, text, update_editor=False)
 
     def set_slot_text(self, slot: int, text: str, update_editor: bool = True) -> None:
-        self.slots[slot] = macro.normalize_newlines(text)
+        self.state.set_slot(slot, text)
         if update_editor and slot == self.current:
             self.editor.set_slot(slot, self.slots[slot])
         self._refresh_slot(slot)
@@ -419,7 +428,7 @@ class MainWindow(QMainWindow):
         self.set_nickname(self.current, text, update_editor=False)
 
     def _is_key(self, slot: int) -> bool:
-        return self.board.knob_of(slot) is None
+        return self.state.is_key(slot)
 
     def _show_nickname(self) -> None:
         """The nickname field for the current slot: keys only, the key name
@@ -430,28 +439,21 @@ class MainWindow(QMainWindow):
         self.editor.set_nickname_visible(self.nicknames_shown and key)
 
     def stored_nicknames(self) -> list[str]:
-        """What goes to the keyboard and the JSON file: trimmed, "" for the
-        default (empty, spaces only, or the key name itself) and for knobs."""
-        out = []
-        for i, n in enumerate(self.nicknames):
-            n = p.clean_nickname(n) if self._is_key(i) else ""
-            out.append("" if n and n == self.board.key_name(i) else n)
-        return out
+        """What goes to the keyboard and the JSON file (EditState.stored_nicknames)."""
+        return self.state.stored_nicknames()
 
     def set_nickname(self, slot: int, text: str, update_editor: bool = True) -> None:
         """The nickname of one key, cut to the byte limit (knobs have none)."""
-        if not self._is_key(slot):
+        if not self.state.set_nickname(slot, text):
             return
-        self.nicknames[slot] = p.fit_nickname(text)
         if update_editor and slot == self.current:
             self._show_nickname()
         self._refresh_slot(slot)
         self._update_title()
 
     def set_lock(self, steps: list[int]) -> None:
-        self.lock = list(steps)
+        self.state.set_lock(steps)
         if not self.lock:
-            self.autolock = 0      # nothing to lock without a pattern
             self.lock_editor.set_autolock(0)
         self.lock_editor.set_pattern(self.lock)
         self.lock_editor.set_modified(self.lock_modified())
@@ -459,7 +461,7 @@ class MainWindow(QMainWindow):
         self._update_title()
 
     def set_autolock(self, minutes: int) -> None:
-        self.autolock = minutes
+        self.state.set_autolock(minutes)
         self.lock_editor.set_autolock(minutes)
         self.lock_editor.set_modified(self.lock_modified())
         self._refresh_capacity()
@@ -494,18 +496,11 @@ class MainWindow(QMainWindow):
         keyboard; the slots on screen are emptied (they belong to the old one)."""
         if board == self.board:
             return
-        self.board = board
+        self.state.clear(board)
         self._apply_view()
         self.lock_editor.set_board(board)
         self.editor.board = board
         self.current = 0
-        self.slots = [""] * board.slot_count
-        self.baseline = [""] * board.slot_count
-        self.nicknames = [""] * board.slot_count
-        self.nickname_baseline = [""] * board.slot_count
-        self.lock = []
-        self.lock_baseline = []
-        self.autolock = self.autolock_baseline = 0
         self.editor.set_slot(0, "")
         self._show_nickname()
         self._refresh_all()
@@ -516,19 +511,8 @@ class MainWindow(QMainWindow):
                     nicknames: list[str] | None = None) -> None:
         """Load slot texts; lock/autolock None keep the current ones (JSON has none).
         nicknames None: keep the ones on screen (a file without nicknames)."""
-        self.slots = list(slots)
-        if nicknames is not None:
-            self.nicknames = [p.fit_nickname(p.clean_nickname(n)) if self._is_key(i) else ""
-                              for i, n in enumerate(nicknames)]
-        if lock is not None:
-            self.lock = list(lock)
-        if autolock is not None:
-            self.autolock = autolock
-        if from_device:
-            self.baseline = list(slots)
-            self.nickname_baseline = list(self.nicknames)
-            self.lock_baseline = list(self.lock)
-            self.autolock_baseline = self.autolock
+        self.state.load(slots, lock, from_device=from_device, autolock=autolock,
+                        nicknames=nicknames)
         self.editor.set_slot(self.current, self.slots[self.current])
         self._show_nickname()
         self._refresh_all()
@@ -594,13 +578,7 @@ class MainWindow(QMainWindow):
         cleared when it is disconnected or locks again, and read from the
         device again afterwards.
         """
-        self.slots = [""] * self.board.slot_count
-        self.baseline = [""] * self.board.slot_count
-        self.nicknames = [""] * self.board.slot_count
-        self.nickname_baseline = [""] * self.board.slot_count
-        self.lock = []
-        self.lock_baseline = []
-        self.autolock = self.autolock_baseline = 0
+        self.state.clear()
         self.editor.set_slot(self.current, "")
         self._show_nickname()
         self._refresh_all()
@@ -728,24 +706,13 @@ class MainWindow(QMainWindow):
         if not self.connected:
             self.error("저장", "장치가 연결되어 있지 않습니다")
             return False
-        bad = self.invalid_slots()
-        if bad:
-            names = ", ".join(self.board.slot_label(i) for i in bad)
-            self.error("저장할 수 없음", f"문법 오류가 있는 슬롯이 있습니다: {names}\n오류를 고친 뒤 다시 저장하세요.")
-            self.select_slot(bad[0])
+        problem = self.state.save_problem(self.capacity, self.client.info.supports_nicknames)
+        if problem:
+            self.error("저장할 수 없음", problem.message)
+            if problem.slot is not None:
+                self.select_slot(problem.slot)
             return False
-        lock_err = p.lock_error(self.lock, self.board)
-        if lock_err:
-            self.error("저장할 수 없음", f"{lock_err}.\n패턴을 고치거나 모두 지운 뒤 다시 저장하세요.")
-            return False
-        size, cap = self.blob_size(), self.capacity
-        if size > cap:
-            msg = f"설정 크기({size}바이트)가 장치 용량({cap}바이트)을 넘습니다."
-            if self.connected and self.client.info.supports_nicknames:
-                msg += ("\n펌웨어 1.7.3부터 설정 영역 일부(512바이트)를 키 별명에 씁니다. "
-                        "문자열을 줄인 뒤 저장하세요.")
-            self.error("저장할 수 없음", msg)
-            return False
+        size = self.blob_size()
         was_locked = self.device_locked
         if was_locked:
             question = ("장치가 잠겨 있어 저장된 설정을 읽지 못했습니다.\n"
@@ -780,16 +747,13 @@ class MainWindow(QMainWindow):
             self._handle_device_error("저장 실패", e)
             return False
         QApplication.restoreOverrideCursor()
-        self.baseline = list(self.slots)
+        # nick_refused: the strings and pattern are stored; the nicknames stay unsaved ("*")
+        self.state.mark_saved(nicknames=not nick_refused)
         if nick_refused:
-            # The macros are stored; the nicknames stay unsaved (marked "*")
             self._refresh_all()
             self._update_title()
             self.error("별명 저장 실패", f"문자열은 저장했습니다. {self.nickname_refused_text()}")
             return False
-        self.nickname_baseline = list(self.nicknames)
-        self.lock_baseline = list(self.lock)
-        self.autolock_baseline = self.autolock
         self._show_nickname()
         self._refresh_all()
         self._update_title()

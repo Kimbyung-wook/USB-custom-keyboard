@@ -26,6 +26,7 @@
 
 ## 미출시
 
+- [GUI] 편집 상태·저장 검사를 MainWindow에서 Qt 없는 `gui/core/edit_state.py`(EditState: slots·nicknames·lock·autolock과 각 baseline, is_modified·has_unsaved·blob_size·invalid_slots·stored_nicknames·load·clear·mark_saved·save_problem)로 떼어 냄(PM 요청, 사용자 승인 2026-12-06, 동작 변화 없음). MainWindow는 EditState를 갖고 window.slots 등 옛 속성은 위임으로 유지. 하나 바로잡음: 별명 저장이 거부될 때도 문자열과 함께 저장된 패턴·자동 잠금은 저장됨으로 표시. 시험 tests/gui/test_edit_state.py(창 없이 12개) — 문서 영향: gui/README.md#파일-구성 — 반영: ☑
 - [도구] doc_sync.py 확인 현황 표(verify_matrix)에서 같은 REQ·보드의 마지막 결과를 고를 때 날짜 `이전`을 어떤 날짜보다 앞으로 셈(`date_key`, 전에는 문자열 비교라 `이전`이 뒤로 감). 지금 기록에는 `이전`과 날짜 행이 겹치는 칸이 없어 표 변화 없음, 시험 test_verify_date_key_unknown_first 추가 — 문서 영향: 없음 — 반영: ☑
 - [문서] 점검 명령을 범용 사용자 스킬 /doc-sync 하나로 통일(사용자 2026-12-05): 사용자가 입력할 때만 실행(PM은 입력을 권함), `--expect`·`--since` 위임 확인. DOC_SYNC 7절·7-1절을 합치고 /doc-check 언급을 /doc-sync로, WORKFLOW 위임 확인 예시, doc-sync.toml에 메모리 modified 날짜(파일 없으면 건너뜀)·SAYO_ 줄임 이름 추가 — 문서 영향: docs/DOC_SYNC.md#7-doc-sync-사용법, docs/WORKFLOW.md — 반영: ☑
 - [저장소] doc-sync.toml 추가: 범용 문서 동기화 스킬 /doc-sync(사용자 스킬) 설정. 대상 보드 5개, 담당 규칙(tests/gui 도구 검사 5파일은 펌웨어), gen_docs 검사, WORK_TIME 집계. 결과는 tools/doc_check.py와 같음(문제 0, 참고 17) — 문서 영향: docs/DOC_SYNC.md, docs/WORKFLOW.md — 반영: ☑

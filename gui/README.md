@@ -346,6 +346,7 @@ uv run python tools\capture_screens.py
 | `core/transport.py` | `HidTransport`(hidapi) / `MockDevice`(펌웨어 시뮬레이터) |
 | `core/device.py` | 장치 클라이언트: HELLO / READ / WRITE + COMMIT / TEST / BOOT / 별명(READ_NICK, WRITE_NICK + COMMIT_NICK), 시간 제한, 오류 처리, 프로토콜 v1/v2 |
 | `core/backup.py` | JSON 백업 읽기/쓰기 |
+| `core/edit_state.py` | 편집 상태(`EditState`): 슬롯·별명·패턴 암호·자동 잠금과 각각의 마지막 저장값, 수정 여부, 저장 전 검사(문법·용량·패턴), 저장 크기. 창 없이 시험(`tests/gui/test_edit_state.py`) |
 | `core/flasher.py` | 펌웨어 업로드: 업로더 찾기, HEX 읽기(크기, 펌웨어 식별 문자열), 업로더 명령, 업로더 출력 해석 |
 | `core/wchisp.py` | 처음 설치용 wchisp 찾기(동봉 안 함)·명령·출력 해석(`wchisp info`, 칩·UID·보호), 드라이버 없음 안내 |
 | `core/hidboot.py` | CH32V203 자체 부트로더 HID 장입(HELLO, ERASE, WRITE, CHECK, RUN). CLI: `uv run python -m gui.core.hidboot info \| flash <bin> \| run [--enter]` |
@@ -356,7 +357,11 @@ uv run python tools\capture_screens.py
 | `ui/install_dialog.py` | [처음 설치…] 창: CH32V203 부트로더 쓰기 → 앱 장입, CH573 전체 이미지 쓰기, 동의 체크, [wchisp 위치 지정…] |
 | `ui/jl_flash_dialog.py` | JieLi 보드(JUZH_3B4) 업데이트 창: UBOOT 진입·백업·쓰기(자리만)·재시작, 관리자 권한 안내 |
 | `ui/flash_dialog.py` | [펌웨어 업데이트] 창 (인식된 칩 목록, [장입] 시 QProcess로 업로더 실행, CH32V203은 `hidboot`) |
-| `ui/widgets.py`, `ui/app.py` | PySide6 UI (장치 그림, 매크로 편집기, 패턴 암호·자동 잠금 편집기) |
+| `ui/widgets.py`, `ui/app.py` | PySide6 UI (장치 그림, 매크로 편집기, 패턴 암호·자동 잠금 편집기). 메인 창은 편집 상태를 `core/edit_state.py`에 맡김 |
+
+**이력**
+
+- 2026-12-06: 편집 상태·저장 검사를 메인 창에서 `core/edit_state.py`로 뗌(동작 변화 없음)
 
 ## 알려진 제한
 
