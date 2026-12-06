@@ -46,7 +46,7 @@ columns = { date = 0, target = 1, ids = 2, scope = 3, result = 4, note = 5 }
 
 [targets]
 names = ["MK6K1NL", "SAYO_3X3", "SAYO_2X4", "SAYO_2X6", "SAYO_2B3"]
-short_prefixes = []
+short_prefixes = ["SAYO_"]        # REQUIREMENTS 상태 칸의 "2X6"도 SAYO_2X6으로 인정(tools/doc_sync.py와 같음)
 
 [verify_matrix]
 region = "verify_matrix"
@@ -60,3 +60,9 @@ timeout = 180
 name = "작업 시간 집계"
 path = "docs/WORK_TIME.md"
 pattern = '(\d{4}-\d{2}-\d{2})\s*집계'
+
+[[aggregates]]
+name = "메모리 other-keyboards modified"
+# PM 세션 메모리(이 PC 기준). 파일이 없는 PC에서는 건너뜀
+path = "~/.claude/projects/C--Users-user-Documents-claude-space-MacroKeyboard/memory/other-keyboards.md"
+pattern = '^\s*modified:\s*(\d{4}-\d{2}-\d{2})'

@@ -183,6 +183,12 @@ def problems() -> tuple[list[str], list[str]]:
 
 # ---- the verify_matrix region (REQ × board, last result + date) --------------
 
+def date_key(date: str) -> str:
+    """Sort key for a VERIFY_LOG date: "이전" (date unknown) comes before any
+    YYYY-MM-DD. Plain string order would put the Hangul "이전" after every date."""
+    return "" if date == "이전" else date
+
+
 def verify_matrix() -> str:
     names = board_names()
     rows = verify_rows()
@@ -195,7 +201,7 @@ def verify_matrix() -> str:
     for r in rows:
         for req in r["reqs"]:
             key = (req, r["board"])
-            if key not in last or r["date"] >= last[key]["date"]:
+            if key not in last or date_key(r["date"]) >= date_key(last[key]["date"]):
                 last[key] = r
 
     head = ["REQ", *names]

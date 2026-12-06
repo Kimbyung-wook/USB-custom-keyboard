@@ -26,6 +26,8 @@
 
 ## 미출시
 
+- [도구] doc_sync.py 확인 현황 표(verify_matrix)에서 같은 REQ·보드의 마지막 결과를 고를 때 날짜 `이전`을 어떤 날짜보다 앞으로 셈(`date_key`, 전에는 문자열 비교라 `이전`이 뒤로 감). 지금 기록에는 `이전`과 날짜 행이 겹치는 칸이 없어 표 변화 없음, 시험 test_verify_date_key_unknown_first 추가 — 문서 영향: 없음 — 반영: ☑
+- [문서] 점검 명령을 범용 사용자 스킬 /doc-sync 하나로 통일(사용자 2026-12-05): 사용자가 입력할 때만 실행(PM은 입력을 권함), `--expect`·`--since` 위임 확인. DOC_SYNC 7절·7-1절을 합치고 /doc-check 언급을 /doc-sync로, WORKFLOW 위임 확인 예시, doc-sync.toml에 메모리 modified 날짜(파일 없으면 건너뜀)·SAYO_ 줄임 이름 추가 — 문서 영향: docs/DOC_SYNC.md#7-doc-sync-사용법, docs/WORKFLOW.md — 반영: ☑
 - [저장소] doc-sync.toml 추가: 범용 문서 동기화 스킬 /doc-sync(사용자 스킬) 설정. 대상 보드 5개, 담당 규칙(tests/gui 도구 검사 5파일은 펌웨어), gen_docs 검사, WORK_TIME 집계. 결과는 tools/doc_check.py와 같음(문제 0, 참고 17) — 문서 영향: docs/DOC_SYNC.md, docs/WORKFLOW.md — 반영: ☑
 - [도구] doc_check.py 출력 stdout/stderr를 UTF-8(errors=replace)로 재설정해 cp949 콘솔(Git Bash 등)에서 ☐ 출력 UnicodeEncodeError 방지, 담당 매핑에서 tests/gui는 GUI로 보되 도구·펌웨어 검사 파일(test_docs·test_consistency·test_doc_check·test_host_firmware·test_dongle_host)은 펌웨어로 표시 — 문서 영향: 없음 — 반영: ☑
 - [도구] 문서 동기화 점검 도구 보강: 실기 확인 기록 docs/VERIFY_LOG.md를 REQUIREMENTS.md와 대조하는 `tools/doc_sync.py`(행 형식, "확인"·"기판 확인됨(보드)" 주장마다 통과/부분 기록 대조, 통과 기록은 상태 칸 보드 대조, 보드 이름 없는 "기판 확인됨"은 경고), gen_docs에 REQ×보드 표 생성 구역 `verify_matrix` 추가(REQUIREMENTS "실기 확인 현황"), 커밋 전 점검 `tools/doc_check.py`(커밋 안 된 파일·담당, 미출시 ☐, gen_docs 최신, VERIFY_LOG 대조, WORK_TIME 집계 날짜, `--memory` modified 날짜, 주의 있으면 종료 1) — 문서 영향: docs/WORKFLOW.md, docs/DOC_SYNC.md — 반영: ☑

@@ -23,3 +23,6 @@ desktop.ini
 
 # Markdown product
 *.pdf
+
+# Analysis tool output (graphify knowledge-graph cache)
+graphify-out/

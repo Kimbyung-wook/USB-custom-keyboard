@@ -213,6 +213,13 @@ def verify_log_problems() -> list[str]:
     return doc_sync.problems()[0]
 
 
+def test_verify_date_key_unknown_first():
+    """'이전' (date unknown) is older than any date, so a dated row wins the matrix cell."""
+    assert doc_sync.date_key("이전") < doc_sync.date_key("2026-01-01")
+    assert doc_sync.date_key("2026-11-23") < doc_sync.date_key("2026-11-24")
+    assert "이전" > "2026-01-01"          # why the key is needed: plain order is the reverse
+
+
 def test_verify_log_warnings():
     """A 기판 확인됨 that names no board cannot be cross-checked: warn, do not fail."""
     for w in doc_sync.problems()[1]:
