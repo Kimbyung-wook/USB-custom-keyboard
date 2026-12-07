@@ -261,7 +261,6 @@
   "정말로 공장 초기화할까요? 지운 설정은 되돌릴 수 없습니다.": "Really factory reset? Erased settings cannot be restored.",
   "장치의 모든 설정(키·노브 문자열, 패턴 암호, 자동 잠금)과 블루투스 페어링을 지우고 공장 상태로 되돌립니다. 잠겨 있어도 됩니다 (기존 내용은 읽지 않고 지움)": "Erases all settings on the device (key/knob strings, lock pattern, auto-lock) and Bluetooth pairings, and restores the factory state. Works even when locked (erases without reading the old content)",
   "이 펌웨어는 블루투스 페어링 지우기를 지원하지 않아 페어링은 남습니다 (펌웨어를 업데이트하면 함께 지웁니다).": "This firmware does not support clearing Bluetooth pairings, so pairings remain (updating the firmware clears them too).",
-  "언어(Language)": "Language",
   "새로고침": "Refresh",
   "장치 상태를 다시 확인합니다": "Check the device state again",
   "펌웨어 업데이트": "Firmware update",

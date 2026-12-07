@@ -26,6 +26,8 @@
 
 ## 미출시
 
+- [문서] 언어 선택 🌐 목록 반영: gui/README 화면 언어 절, MANUAL 5장 화면 구성(연결 막대 행 포함), REQUIREMENTS REQ-GUI-14의 메뉴 문구를 [펌웨어 업데이트] 옆 🌐 목록으로 — 문서 영향: gui/README.md#화면-언어, docs/MANUAL.md#화면-구성, docs/REQUIREMENTS.md#gui — 반영: ☑
+- [GUI] 언어 선택을 메뉴에서 [펌웨어 업데이트] 옆 콤보박스로 옮김(사용자 2026-12-07): 🌐 아이콘 + 언어팩 표시 이름(한국어·English·中文(简体)·日本語·추가 팩), 툴팁 "Language". 고르면 지금처럼 바로 바뀌고 QSettings에 기억, 시작·전환 때 현재 언어를 표시. 메뉴 [언어(Language)]와 메뉴 막대는 없앰(중복), 언어팩에서 "언어(Language)" 문장 뺌. 시험 test_i18n의 메뉴 시험을 콤보박스로 옮기고 다른 경로로 바꿔도 콤보박스가 따라가는 시험 추가 — 문서 영향: gui/README.md#화면-언어, docs/MANUAL.md#화면-구성 — 반영: ☑
 - [도구] build_gui.ps1 PyInstaller 명령에 `--add-data`로 GUI 언어팩 폴더 gui\lang(ko·en·zh_CN·ja)을 넣어 exe에 번들(빠지면 exe가 한국어만 표시). --specpath build라 소스는 저장소 절대경로로 지정. OneDir 빌드로 dist 안에 4개 포함 확인 — 문서 영향: docs/DEVELOP.md#언어팩 — 반영: ☑
 - [문서] 화면 언어·언어팩 반영: gui/README 화면 언어 절·파일 구성·새 절 언어팩(번역자 안내, GUI 세션 노트에서 옮김), MANUAL 5장 화면 구성에 언어 메뉴, REQUIREMENTS에 REQ-GUI-14, DEVELOP 언어팩·exe 빌드(기본 4개 팩은 exe에 포함, exe 옆 lang 폴더·사용자 폴더는 추가·덮어쓰기용). 영어·중국어·일본어 번역은 사용자 검수 전으로 표시 — 문서 영향: gui/README.md#언어팩-번역자-안내, gui/README.md#화면-언어, docs/MANUAL.md#화면-구성, docs/REQUIREMENTS.md#gui, docs/DEVELOP.md#언어팩 — 반영: ☑
 - [문서] README를 처음 보는 사람의 길잡이(조감도)로 개편(사용자 2026-12-06): 목차, 한눈에 보기(구성 표), 무엇을 하려면 어떤 문서 표, 지원 보드 표, 짧은 폴더 구조·현재 상태. 잠금 상태도 절은 새 docs/LOCK.md로, 폴더 구조 세부(문서·폴더·도구 표)와 빠른 시작은 새 docs/DEVELOP.md로 옮김. REQUIREMENTS·펌웨어 README의 잠금 링크를 LOCK.md로. README 이력 절은 지우고 변경 내역은 CHANGELOG 링크 한 줄로(사용자 2026-12-06) — 문서 영향: README.md#현재-상태, README.md#폴더-구조, docs/LOCK.md#상태도, docs/DEVELOP.md, docs/REQUIREMENTS.md, firmware/macro_keyboard/README.md — 반영: ☑

@@ -6,7 +6,7 @@
 - any other pack found is checked for form and placeholders (missing texts: warning)
 - a pack added in a folder shows in the menu; a broken one is skipped
 - no Korean text skips tr()
-- the language menu switches the main window at once and remembers it
+- the language combo box switches the main window at once and remembers it
 """
 from __future__ import annotations
 
@@ -220,23 +220,33 @@ def _texts(win):
 def test_starts_in_korean(win):
     assert i18n.language() == "ko"
     assert win.save_btn.text() == "장치에 저장"
-    assert win.language_actions["ko"].isChecked()
-    assert [a.text() for a in win.language_menu.actions()][:4] == [i18n.PACKS[c].name for c in i18n.BUILT_IN]
+    combo = win.language_combo
+    assert combo.currentData() == "ko" and combo.currentText() == "한국어"
+    assert [combo.itemText(i) for i in range(4)] == [i18n.PACKS[c].name for c in i18n.BUILT_IN]
+    assert win.menuBar().actions() == []           # the combo box only, no menu
 
 
 @pytest.mark.parametrize("lang", TRANSLATED)
-def test_menu_switches_at_once(win, settings, lang):
+def test_combo_switches_at_once(win, settings, lang):
     win.connect_device()
     ko = _texts(win)
-    win.language_actions[lang].trigger()
+    combo = win.language_combo
+    combo.setCurrentIndex(combo.findData(lang))
+    combo.activated.emit(combo.currentIndex())    # as when picked
     assert i18n.language() == lang
     assert settings.value(i18n.SETTINGS_KEY) == lang
     for before, after in zip(ko, _texts(win)):
         assert before != after and not HANGUL.search(after), (before, after)
     assert win.save_btn.text() == i18n.PACKS[lang].text["장치에 저장"]
-    assert win.language_actions[lang].isChecked()
-    win.language_actions["ko"].trigger()          # and back
-    assert _texts(win) == ko
+    assert combo.currentData() == lang
+    combo.activated.emit(combo.findData("ko"))    # and back
+    assert _texts(win) == ko and combo.currentData() == "ko"
+
+
+def test_combo_follows_switch_elsewhere(win):
+    """Switched another way (startup, another window): the combo box shows it."""
+    i18n.set_language("ja")
+    assert win.language_combo.currentText() == i18n.PACKS["ja"].name
 
 
 def test_startup_language(settings):

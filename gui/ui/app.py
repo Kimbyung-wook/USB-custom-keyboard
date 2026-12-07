@@ -8,7 +8,7 @@ import time
 from typing import Callable
 
 from PySide6.QtCore import QLocale, QSettings, Qt, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QCloseEvent
+from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel, QMainWindow,
     QMessageBox, QProgressBar, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
@@ -135,6 +135,17 @@ class MainWindow(QMainWindow):
         conn.addWidget(self.connect_btn)
         conn.addWidget(self.refresh_btn)
         conn.addWidget(self.flash_btn)
+        # Language (user 2026-12-07): beside [펌웨어 업데이트]; each language in its
+        # own name and a globe with "Language", so anyone finds it
+        self.language_label = QLabel("🌐")
+        self.language_label.setToolTip("Language")
+        self.language_combo = QComboBox()
+        self.language_combo.setToolTip("Language")
+        for code, name in i18n.languages().items():
+            self.language_combo.addItem(name, code)
+        self.language_combo.activated.connect(self._on_language_picked)
+        conn.addWidget(self.language_label)
+        conn.addWidget(self.language_combo)
         root.addLayout(conn)
 
         # Device picture
@@ -205,27 +216,15 @@ class MainWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self.version_label)
         self.editor.set_slot(0, self.slots[0])
 
-        # Language menu (user 2026-12-07): the texts change at once
-        self.language_menu = self.menuBar().addMenu("")
-        self.language_group = QActionGroup(self)
-        self.language_group.setExclusive(True)
-        self.language_actions: dict[str, QAction] = {}
-        for code, name in i18n.languages().items():
-            act = QAction(name, self, checkable=True)     # each in its own language
-            act.triggered.connect(lambda _=False, c=code: self.set_language(c))
-            self.language_group.addAction(act)
-            self.language_menu.addAction(act)
-            self.language_actions[code] = act
         self.retranslate()
         self._stop_i18n = i18n.on_change(self._language_changed)
 
     def retranslate(self) -> None:
         """Put every fixed text in again in the current language (also called
         when the language changes); the changing texts come from the refreshes."""
-        self.language_menu.setTitle(tr("언어(Language)"))
-        act = self.language_actions.get(i18n.language())   # packs are read once, at start
-        if act:
-            act.setChecked(True)
+        i = self.language_combo.findData(i18n.language())   # packs are read once, at start
+        if i >= 0:
+            self.language_combo.setCurrentIndex(i)
         self.refresh_btn.setText(tr("새로고침"))
         self.refresh_btn.setToolTip(tr("장치 상태를 다시 확인합니다"))
         self.flash_btn.setText(tr("펌웨어 업데이트"))
@@ -255,10 +254,13 @@ class MainWindow(QMainWindow):
         self.device_view.retranslate()
 
     def set_language(self, lang: str) -> None:
-        """[언어] menu: switch now and remember it for the next start."""
+        """Language combo box: switch now and remember it for the next start."""
         self.settings.setValue(i18n.SETTINGS_KEY, lang)
         self.settings.sync()
         i18n.set_language(lang)
+
+    def _on_language_picked(self, index: int) -> None:
+        self.set_language(self.language_combo.itemData(index))
 
     def _language_changed(self, _lang: str) -> None:
         self.retranslate()

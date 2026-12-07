@@ -195,7 +195,7 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
 
 ### 화면 언어
 
-- 메뉴 [언어(Language)]: 한국어·English·中文(简体)·日本語. 고르면 재시작 없이 메인 창 글자가 바로 바뀜
+- [펌웨어 업데이트] 단추 옆 🌐 언어 목록(툴팁 "Language", 항목은 언어팩 표시 이름: 한국어·English·中文(简体)·日本語·추가 팩). 고르면 재시작 없이 메인 창 글자가 바로 바뀜. 메뉴 막대는 없음
 - 고른 언어는 GUI 설정(QSettings `ui/language`)에 기억. 처음 실행은 OS 언어(그 언어팩이 있으면 그것, 중국어는 모두 zh_CN, 없으면 영어)
 - 업데이트·처음 설치·JieLi 창은 모달이라 열 때의 언어로 그려짐
 - 번역 대상: ui·core의 사용자에게 보이는 모든 글자(오류·안내·장입 단계 포함). 주석·로그·개발용 CLI(`hidboot` 명령행, `--mock` 도움말, `lang_keys`)는 한국어. 보드·칩·키 이름은 번역 안 함
@@ -287,6 +287,7 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
 - 2026-11-17: 옛 보드 이름 별칭(MK6K1N → MK6K1NL), 보드 기능 비트를 펌웨어와 맞춤(MK6K1NL 0x03 → 0x0B 자동 잠금)
 - 2026-11-20: SAYO_2B3 LED 뜻 툴팁, JUZH_3B4 "(보류)" 표시. 문서 정리: 저장 용량에 CH573 2048바이트, JieLi 쓰기 상태 표기 통일(보류)
 - 2026-11-23 (1.7.3): 키 별명(별명 칸, 버튼 `별명 · N자`·맨 앞 `* `, JSON `nickname`, READ_NICK/WRITE_NICK/COMMIT_NICK), [처음 설치…] (wchisp 따로 설치)
+- 2026-12-07: 언어 선택을 메뉴에서 [펌웨어 업데이트] 옆 🌐 목록으로 옮김(메뉴 막대 없앰)
 - 2026-12-07: 화면 언어 선택(한국어·English·中文(简体)·日本語)과 언어팩. 부트로더를 못 찾을 때 안내의 보드 표기를 보드 이름으로(예: "SAYO_3X3 7")
 
 ## 매크로 문법 요약
@@ -381,12 +382,12 @@ uv run python tools\capture_screens.py
 ## 언어팩 (번역자 안내)
 
 - 파일: `gui/lang/<코드>.json` (UTF-8) = `{"code": "ja", "name": "日本語", "text": {"한국어 원문": "번역", ...}}`
-- 기본 4개: ko(빈 text), en, zh_CN, ja. 메뉴 순서도 이 순서, 그 밖의 팩은 코드 순
+- 기본 4개: ko(빈 text), en, zh_CN, ja. 목록 순서도 이 순서, 그 밖의 팩은 코드 순
 - 읽는 곳(뒤가 같은 코드를 대체)
   1. 번들 `gui/lang`
   2. exe 옆 `lang\` 폴더(빌드본만)
   3. 사용자 폴더 `%APPDATA%\MacroKeyboard\lang\`
-- 파일만 넣으면 메뉴에 나타남. 읽지 못하는 파일은 건너뜀
+- 파일만 넣으면 🌐 언어 목록에 나타남. 읽지 못하는 파일은 건너뜀
 - 빠지거나 빈 번역, 자리표시자가 안 맞는 번역은 한국어로 보임(멈추지 않음)
 - exe 빌드: `build_gui.ps1`이 기본 4개 팩(`gui/lang`)을 exe에 넣음(`--add-data`). exe 옆 `lang\`·`%APPDATA%\MacroKeyboard\lang\`는 새 언어 추가·기본 팩 덮어쓰기용
 
@@ -399,7 +400,7 @@ uv run python tools\capture_screens.py
    - `{ENTER}`·`{CTRL+C}`·`{{`·`}}`, HTML 태그, `\n`, 앞뒤 공백은 그대로
    - 보드·칩·키 이름(SAYO_3X3, CH32V203, SW1 …)은 번역 안 함
    - 빈 값은 한국어로 보임
-3. 넣기: 개발 중엔 `gui/lang/`, 배포본은 exe 옆 `lang\` 또는 `%APPDATA%\MacroKeyboard\lang\` → 다시 실행하면 메뉴에 나타남
+3. 넣기: 개발 중엔 `gui/lang/`, 배포본은 exe 옆 `lang\` 또는 `%APPDATA%\MacroKeyboard\lang\` → 다시 실행하면 🌐 언어 목록에 나타남
 4. 확인: `uv run python -m gui.core.lang_keys de` (빠진 문장 목록, 자리표시자 오류가 있으면 종료 코드 1)
 5. 기본 언어로 넣으려면 `i18n.BUILT_IN`에 코드 추가 → `uv run pytest`가 빠짐 0을 강제
 
