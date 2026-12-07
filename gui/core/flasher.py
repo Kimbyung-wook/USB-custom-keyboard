@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import chips
+from .i18n import N_, tr
 
 UPLOADER_NAME = "vnproch55x.exe"
 WAIT_SECONDS = 60           # how long the uploader waits for the bootloader
@@ -39,8 +40,8 @@ def find_uploader() -> Path:
     for path in candidates:
         if path.is_file():
             return path
-    raise FlashError("업로드 프로그램(vnproch55x.exe)을 찾을 수 없습니다. "
-                     "Arduino IDE에 CH55xDuino를 설치하거나, 업로더가 포함된 exe를 사용하세요")
+    raise FlashError(tr("업로드 프로그램(vnproch55x.exe)을 찾을 수 없습니다. Arduino IDE에 CH55xDuino를 설치하거나, 업로더가 "
+                        "포함된 exe를 사용하세요"))
 
 
 def build_command(uploader: Path, hex_path: Path, chip: str, boot_config: int,
@@ -77,7 +78,7 @@ def read_hex(path: str | Path) -> bytes:
     try:
         lines = Path(path).read_text(encoding="ascii").splitlines()
     except (OSError, UnicodeDecodeError) as e:
-        raise FlashError(f"펌웨어 파일을 읽을 수 없습니다: {e}") from e
+        raise FlashError(tr("펌웨어 파일을 읽을 수 없습니다: {e}", e=e)) from e
     base = 0
     records: list[tuple[int, bytes]] = []
     seen_eof = False
@@ -86,13 +87,13 @@ def read_hex(path: str | Path) -> bytes:
         if not line:
             continue
         if not line.startswith(":"):
-            raise FlashError(f"Intel HEX 파일이 아닙니다 ({n}번째 줄)")
+            raise FlashError(tr("Intel HEX 파일이 아닙니다 ({n}번째 줄)", n=n))
         try:
             raw = bytes.fromhex(line[1:])
         except ValueError as e:
-            raise FlashError(f"HEX 파일이 손상되었습니다 ({n}번째 줄)") from e
+            raise FlashError(tr("HEX 파일이 손상되었습니다 ({n}번째 줄)", n=n)) from e
         if len(raw) < 5 or len(raw) != raw[0] + 5 or sum(raw) & 0xFF:
-            raise FlashError(f"HEX 파일이 손상되었습니다 ({n}번째 줄, 체크섬)")
+            raise FlashError(tr("HEX 파일이 손상되었습니다 ({n}번째 줄, 체크섬)", n=n))
         count, addr, rtype = raw[0], (raw[1] << 8) | raw[2], raw[3]
         if rtype == 0x00:
             records.append((base + addr, raw[4:4 + count]))
@@ -104,12 +105,12 @@ def read_hex(path: str | Path) -> bytes:
         elif rtype == 0x04:
             base = ((raw[4] << 8) | raw[5]) << 16
     if not seen_eof:
-        raise FlashError("HEX 파일이 끝까지 있지 않습니다 (EOF 레코드 없음)")
+        raise FlashError(tr("HEX 파일이 끝까지 있지 않습니다 (EOF 레코드 없음)"))
     end = max((addr + len(data) for addr, data in records), default=0)
     if end == 0:
-        raise FlashError("HEX 파일에 데이터가 없습니다")
+        raise FlashError(tr("HEX 파일에 데이터가 없습니다"))
     if end > MAX_IMAGE:
-        raise FlashError(f"CH55x 펌웨어가 아닙니다 (주소 0x{end:X}까지 씀)")
+        raise FlashError(tr("CH55x 펌웨어가 아닙니다 (주소 0x{end:X}까지 씀)", end=end))
     image = bytearray(b"\xff" * end)
     for addr, data in records:
         image[addr:addr + len(data)] = data
@@ -132,22 +133,22 @@ def check_hex(path: str | Path, chip: chips.Chip) -> HexInfo:
     """Read the file and check that it fits the chip's flash."""
     image = read_hex(path)
     if len(image) > chip.flash_size:
-        raise FlashError(f"펌웨어가 너무 큽니다 ({len(image)}바이트, {chip.name} 최대 {chip.flash_size}바이트)")
+        raise FlashError(tr("펌웨어가 너무 큽니다 ({len}바이트, {name} 최대 {flash_size}바이트)", len=len(image), name=chip.name, flash_size=chip.flash_size))
     return HexInfo(len(image), firmware_id(image))
 
 
 def check_bin(path: str | Path, chip: chips.Chip) -> HexInfo:
     """A raw .bin for our own bootloader (CH32V203 app linked at 0x08002000)."""
     if Path(path).suffix.lower() != ".bin":
-        raise FlashError("이 보드는 .bin 펌웨어를 씁니다 (tools/build_fw.ps1 결과)")
+        raise FlashError(tr("이 보드는 .bin 펌웨어를 씁니다 (tools/build_fw.ps1 결과)"))
     try:
         image = Path(path).read_bytes()
     except OSError as e:
-        raise FlashError(f"펌웨어 파일을 읽을 수 없습니다: {e}") from e
+        raise FlashError(tr("펌웨어 파일을 읽을 수 없습니다: {e}", e=e)) from e
     if len(image) < 8:
-        raise FlashError("펌웨어 파일이 비어 있습니다")
+        raise FlashError(tr("펌웨어 파일이 비어 있습니다"))
     if len(image) > chip.flash_size:
-        raise FlashError(f"펌웨어가 너무 큽니다 ({len(image)}바이트, {chip.name} 최대 {chip.flash_size}바이트)")
+        raise FlashError(tr("펌웨어가 너무 큽니다 ({len}바이트, {name} 최대 {flash_size}바이트)", len=len(image), name=chip.name, flash_size=chip.flash_size))
     return HexInfo(len(image), firmware_id(image))
 
 
@@ -167,11 +168,11 @@ STAGE_VERIFYING = "verifying"
 STAGE_DONE = "done"
 
 STAGE_TEXT_KO = {
-    STAGE_WAITING: "업데이트 모드(부트로더)를 기다리는 중",
-    STAGE_FOUND: "키보드를 찾았습니다",
-    STAGE_WRITING: "펌웨어 쓰는 중",
-    STAGE_VERIFYING: "검증 중",
-    STAGE_DONE: "완료",
+    STAGE_WAITING: N_("업데이트 모드(부트로더)를 기다리는 중"),
+    STAGE_FOUND: N_("키보드를 찾았습니다"),
+    STAGE_WRITING: N_("펌웨어 쓰는 중"),
+    STAGE_VERIFYING: N_("검증 중"),
+    STAGE_DONE: N_("완료"),
 }
 
 PROGRESS_DOTS = 50          # the uploader draws up to 50 dots per pass

@@ -27,12 +27,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import boards
+from .i18n import N_, tr
 
 ENV = "MK_WCHISP"
 SETTINGS_KEY = "install/wchisp"     # the path picked with [wchisp 위치 지정…] (QSettings)
 RELEASES_URL = "https://github.com/ch32-rs/wchisp/releases"
-NOT_FOUND_TEXT = (f"wchisp가 없습니다. {RELEASES_URL} 에서 받아 압축을 풀고 "
-                  "[wchisp 위치 지정…]으로 wchisp.exe를 고르세요")
+NOT_FOUND_TEXT = N_("wchisp가 없습니다. {url} 에서 받아 압축을 풀고 "
+                    "[wchisp 위치 지정…]으로 wchisp.exe를 고르세요")
 # The developer's tool folder (CLAUDE.md "빌드 환경"), after the bundled copy and MK_WCHISP
 DEFAULT_PATH = Path(r"C:\Users\user\tools\wchisp\wchisp-win-x64\wchisp.exe")
 EXE_NAME = "wchisp.exe" if os.name == "nt" else "wchisp"
@@ -45,11 +46,11 @@ BOOTLOADER_MAX = 0x2000      # CH32V203: more would erase the app and the settin
 ROM_TIMEOUT_S = 15           # CH573 ROM bootloader leaves after about 6-15 s
 ROM_MIN_S = 6
 
-DRIVER_HELP = ("ROM 부트로더 장치를 열지 못했습니다. wchisp는 WinUSB 드라이버가 필요합니다: "
+DRIVER_HELP = (N_("ROM 부트로더 장치를 열지 못했습니다. wchisp는 WinUSB 드라이버가 필요합니다: "
                "Zadig(https://zadig.akeo.ie/)에서 'Options > List All Devices'로 "
                "USB 모듈(4348:55E0 또는 1A86:55E0)을 고르고 WinUSB를 설치한 뒤 다시 하세요. "
                "WCH 공식 드라이버(WCHISPTool용)와는 함께 쓰지 못합니다. "
-               "이 프로그램은 드라이버를 바꾸지 않습니다")
+               "이 프로그램은 드라이버를 바꾸지 않습니다"))
 
 
 class WchispError(Exception):
@@ -80,16 +81,16 @@ def find_wchisp(env: dict[str, str] | None = None, saved: str | Path | None = No
     for path in candidates:
         if path.is_file():
             return path
-    raise WchispError(NOT_FOUND_TEXT)
+    raise WchispError(tr(NOT_FOUND_TEXT, url=RELEASES_URL))
 
 
 def exe_problem(path: str | Path) -> str:
     """Why a picked file is not wchisp ("" when it looks fine)."""
     path = Path(path)
     if not path.is_file():
-        return f"파일이 없습니다: {path}"
+        return tr("파일이 없습니다: {path}", path=path)
     if not path.stem.lower().startswith("wchisp"):
-        return f"{path.name}은 wchisp가 아닌 것 같습니다 (wchisp.exe를 고르세요)"
+        return tr("{name}은 wchisp가 아닌 것 같습니다 (wchisp.exe를 고르세요)", name=path.name)
     return ""
 
 
@@ -133,7 +134,7 @@ def chip_problem(info: ChipInfo, spec: boards.BoardSpec) -> str:
     """Why this chip is not the board's ("" when it is)."""
     want = spec.chip_name.upper()
     if not info.chip.upper().startswith(want):
-        return f"칩이 {info.chip}입니다. {spec.name}는 {want} 보드라 쓰지 않습니다"
+        return tr("칩이 {chip}입니다. {name}는 {want} 보드라 쓰지 않습니다", chip=info.chip, name=spec.name, want=want)
     return ""
 
 
@@ -174,13 +175,13 @@ def default_files(spec: boards.BoardSpec) -> dict[str, Path]:
 def rom_file_problem(spec: boards.BoardSpec, path: Path) -> str:
     """Why this file is not for wchisp ("" when it is fine)."""
     if not path.is_file():
-        return f"파일이 없습니다: {path}"
+        return tr("파일이 없습니다: {path}", path=path)
     size = path.stat().st_size
     if size == 0:
-        return f"빈 파일입니다: {path.name}"
+        return tr("빈 파일입니다: {name}", name=path.name)
     if not ch573(spec) and size > BOOTLOADER_MAX:
-        return (f"{path.name}은 {size}바이트입니다. 부트로더 이미지는 {BOOTLOADER_MAX}바이트 이하여야 합니다 "
-                "(전체 이미지는 설정까지 지웁니다)")
+        return (tr("{name}은 {size}바이트입니다. 부트로더 이미지는 {BOOTLOADER_MAX}바이트 이하여야 합니다 (전체 이미지는 설정까지 "
+                   "지웁니다)", name=path.name, size=size, BOOTLOADER_MAX=BOOTLOADER_MAX))
     return ""
 
 

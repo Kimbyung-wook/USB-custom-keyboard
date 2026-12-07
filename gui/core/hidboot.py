@@ -21,6 +21,7 @@ from typing import Callable
 from . import boards, flasher
 from . import protocol as p
 from .transport import HidTransport, Transport, TransportError
+from .i18n import N_, tr
 
 VID = 0x1209
 PID = 0xC55E  # the app is 0xC55D
@@ -32,8 +33,8 @@ CMD_CHECK = 0x12
 CMD_RUN = 0x13
 
 ST_OK, ST_BAD_CMD, ST_BAD_ARG, ST_BAD_CRC, ST_FLASH_ERR = 0, 1, 2, 3, 5
-STATUS_TEXT = {ST_BAD_CMD: "알 수 없는 명령", ST_BAD_ARG: "인수 오류",
-               ST_BAD_CRC: "CRC 불일치", ST_FLASH_ERR: "플래시 쓰기 실패"}
+STATUS_TEXT = {ST_BAD_CMD: N_("알 수 없는 명령"), ST_BAD_ARG: N_("인수 오류"),
+               ST_BAD_CRC: N_("CRC 불일치"), ST_FLASH_ERR: N_("플래시 쓰기 실패")}
 
 TIMEOUT_MS = 1000
 ERASE_TIMEOUT_MS = 5000
@@ -59,9 +60,11 @@ APP_MAX = INFO_ADDR - APP_ADDR
 PAGE_SIZE = 256
 INFO_MAGIC = 0x31505041
 
-# The boot key of every board with this bootloader (gui/core/boards.py), e.g. "9키 7, 8키 5"
-NOT_FOUND = ("부트로더를 찾을 수 없습니다 (왼쪽 아래 키를 누른 채 USB를 꽂으세요: "
-             + ", ".join(f"{b.description.split()[0]} {b.boot_key}" for b in boards.BOARDS if b.hidboot) + ")")
+def not_found_text() -> str:
+    """No bootloader answered; with the boot key of every board that has one,
+    e.g. "SAYO_3X3 7, SAYO_2X4 5"."""
+    keys = ", ".join(f"{b.name} {b.boot_key}" for b in boards.BOARDS if b.hidboot)
+    return tr("부트로더를 찾을 수 없습니다 (왼쪽 아래 키를 누른 채 USB를 꽂으세요: {keys})", keys=keys)
 
 
 class BootError(Exception):
@@ -120,11 +123,11 @@ class Bootloader:
         while True:
             left = int((end - time.monotonic()) * 1000)
             if left <= 0:
-                raise BootError(f"응답 없음 (명령 0x{cmd:02X})")
+                raise BootError(tr("응답 없음 (명령 0x{cmd:02X})", cmd=cmd))
             r = self.t.read(left)
             if r and r[0] == cmd | 0x80 and r[1] == self._seq:
                 if r[2] != ST_OK:
-                    raise BootError(f"명령 0x{cmd:02X} 실패: {STATUS_TEXT.get(r[2], r[2])}")
+                    raise BootError(tr("명령 0x{cmd:02X} 실패: {get}", cmd=cmd, get=tr(STATUS_TEXT[r[2]]) if r[2] in STATUS_TEXT else r[2]))
                 return r
 
     def hello(self) -> BootInfo:
@@ -139,14 +142,13 @@ class Bootloader:
         ``force`` skips that check (another board's or test firmware)."""
         info = self.info or self.hello()
         if info.version[0] != BOOT_MAJOR:
-            raise BootError(f"부트로더 {info.version[0]}.{info.version[1]}은 지원하지 않습니다 "
-                            f"(지원: {BOOT_MAJOR}.x). GUI를 새 버전으로 바꾸세요")
+            raise BootError(tr("부트로더 {version}.{version2}은 지원하지 않습니다 (지원: {BOOT_MAJOR}.x). GUI를 새 버전으로 바꾸세요", version=info.version[0], version2=info.version[1], BOOT_MAJOR=BOOT_MAJOR))
         if not 8 <= len(image) <= info.app_max:
-            raise BootError(f"펌웨어 크기 {len(image)} B (최대 {info.app_max} B)")
+            raise BootError(tr("펌웨어 크기 {len} B (최대 {app_max} B)", len=len(image), app_max=info.app_max))
         if not force:
             problem = board_mismatch(image, info.board)
             if problem:
-                raise BootError(f"{problem}. 그래도 쓰려면 --force (tools\\flash.ps1 -Force)")
+                raise BootError(tr("{problem}. 그래도 쓰려면 --force (tools\\flash.ps1 -Force)", problem=problem))
         self.request(CMD_ERASE, timeout_ms=ERASE_TIMEOUT_MS)
         done = 0
         for addr, part in chunks(image, info.app_addr, info.write_max, info.page_size):
@@ -167,9 +169,9 @@ def board_mismatch(image: bytes, board: str) -> str:
     ID (MKFW1:<board>:<chip>:<version>) is missing or names another board."""
     fid = flasher.firmware_id(image)
     if fid is None:
-        return "펌웨어 식별 정보(MKFW1)가 없습니다 (시험 펌웨어이거나 다른 펌웨어)"
+        return tr("펌웨어 식별 정보(MKFW1)가 없습니다 (시험 펌웨어이거나 다른 펌웨어)")
     if not boards.same(fid.board, board):   # an earlier board name is the same board
-        return f"{fid.board}용 펌웨어입니다 (부트로더의 보드: {board})"
+        return tr("{board}용 펌웨어입니다 (부트로더의 보드: {board2})", board=fid.board, board2=board)
     return ""
 
 
@@ -219,13 +221,13 @@ def wait_for_bootloader(wait_s: float) -> bytes:
         if paths:
             return paths[0]
         time.sleep(0.2)
-    raise BootError(NOT_FOUND)
+    raise BootError(not_found_text())
 
 
 def open_first(wait_s: float = 0.0) -> Bootloader:
     paths = find_paths() if wait_s <= 0 else [wait_for_bootloader(wait_s)]
     if not paths:
-        raise BootError(NOT_FOUND)
+        raise BootError(not_found_text())
     return Bootloader(HidTransport(paths[0]))
 
 

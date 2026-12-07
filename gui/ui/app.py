@@ -7,8 +7,8 @@ import sys
 import time
 from typing import Callable
 
-from PySide6.QtCore import QSettings, Qt, QTimer
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtCore import QLocale, QSettings, Qt, QTimer
+from PySide6.QtGui import QAction, QActionGroup, QCloseEvent
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel, QMainWindow,
     QMessageBox, QProgressBar, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
@@ -23,20 +23,22 @@ from ..core.version import VERSION, version_text
 from .flash_dialog import FirmwareDialog
 from .jl_flash_dialog import JlFlashDialog
 from .widgets import DeviceView, LockPatternEditor, MacroEditor, WrapLabel
+from ..core import i18n
+from ..core.i18n import N_, tr
 
-APP_TITLE = "매크로 키보드 설정"
+APP_TITLE = N_("매크로 키보드 설정")
 DEFAULT_CAPACITY = 128  # firmware v1.0 stores the blob in the 128-byte DataFlash
 POLL_INTERVAL_MS = 2000
 BATTERY_INTERVAL_MS = 10000   # the firmware measures every 10 s
 BATTERY_COLORS = {"critical": "#c62828", "low": "#e65100"}
 TEST_COUNTDOWN_S = 3
-RESET_OPTIONS = ("JSON으로 저장한 뒤 초기화", "저장하지 않고 초기화", "취소")
-RESET_LAST_TEXT = "정말로 공장 초기화할까요? 지운 설정은 되돌릴 수 없습니다."
-RESET_TIP = ("장치의 모든 설정(키·노브 문자열, 패턴 암호, 자동 잠금)과 블루투스 페어링을 지우고 "
-             "공장 상태로 되돌립니다. 잠겨 있어도 됩니다 (기존 내용은 읽지 않고 지움)")
+RESET_OPTIONS = (N_("JSON으로 저장한 뒤 초기화"), N_("저장하지 않고 초기화"), N_("취소"))
+RESET_LAST_TEXT = N_("정말로 공장 초기화할까요? 지운 설정은 되돌릴 수 없습니다.")
+RESET_TIP = (N_("장치의 모든 설정(키·노브 문자열, 패턴 암호, 자동 잠금)과 블루투스 페어링을 지우고 "
+             "공장 상태로 되돌립니다. 잠겨 있어도 됩니다 (기존 내용은 읽지 않고 지움)"))
 # A Bluetooth board whose firmware has no CLEAR_BONDS (HELLO BLE bit off)
-PAIRING_UNSUPPORTED_TEXT = ("이 펌웨어는 블루투스 페어링 지우기를 지원하지 않아 페어링은 남습니다 "
-                            "(펌웨어를 업데이트하면 함께 지웁니다).")
+PAIRING_UNSUPPORTED_TEXT = (N_("이 펌웨어는 블루투스 페어링 지우기를 지원하지 않아 페어링은 남습니다 "
+                            "(펌웨어를 업데이트하면 함께 지웁니다)."))
 # After CLEAR_BONDS the keyboard resets; USB comes back in about a second
 RESET_RECONNECT_TRIES = 20
 RESET_RECONNECT_S = 0.25
@@ -73,7 +75,7 @@ class MainWindow(QMainWindow):
         # GUI settings (the portrait view per board); tests pass an .ini of their own
         self.settings = settings if settings is not None else QSettings(SETTINGS_ORG, SETTINGS_APP)
         self._mock_label = mock_label
-        self.setWindowTitle(f"{APP_TITLE} v{VERSION}")
+        self.setWindowTitle(f"{tr(APP_TITLE)} v{VERSION}")
         self.resize(900, 780)
 
         self._connect_fn = connect_fn
@@ -115,23 +117,18 @@ class MainWindow(QMainWindow):
         conn = QHBoxLayout()
         self.conn_label = WrapLabel()
         self.conn_label.setTextFormat(Qt.RichText)
-        self.connect_btn = QPushButton("연결")
+        self.connect_btn = QPushButton()
         self.connect_btn.clicked.connect(self.toggle_connection)
-        self.refresh_btn = QPushButton("새로고침")
-        self.refresh_btn.setToolTip("장치 상태를 다시 확인합니다")
+        self.refresh_btn = QPushButton()
         self.refresh_btn.clicked.connect(self.refresh_status)
-        self.flash_btn = QPushButton("펌웨어 업데이트")
-        self.flash_btn.setToolTip("새 펌웨어(.hex)를 키보드에 올립니다")
+        self.flash_btn = QPushButton()
         self.flash_btn.clicked.connect(self.update_firmware)
         # Board list: picks the picture while no keyboard is connected; a
         # connected keyboard sets it by itself (HELLO board info)
         self.board_combo = QComboBox()
-        self.board_combo.setToolTip(BOARD_COMBO_HINT)
         # Short names keep the status text beside it wide; the description is the item tooltip
         for spec in boards.ALL_BOARDS:   # boards still being prepared last
-            self._add_board_item(spec.name, spec.description
-                                 + (f"\n{spec.led_help}" if spec.leds else ""),
-                                 label=f"{spec.name} (보류)" if spec.on_hold else spec.name)
+            self._add_board_item(spec.name, "", label=spec.name)
         self.board_combo.activated.connect(self._on_board_picked)
         conn.addWidget(self.conn_label, 1)
         conn.addWidget(self.board_combo)
@@ -141,15 +138,13 @@ class MainWindow(QMainWindow):
         root.addLayout(conn)
 
         # Device picture
-        dev_box = QGroupBox("키 / 노브 선택")
+        self.dev_box = dev_box = QGroupBox()
         dev_lay = QVBoxLayout(dev_box)
         self.device_view = DeviceView()
         self.device_view.slotSelected.connect(self.select_slot)
         # Boards also used turned 90 degrees (spec.rotatable): the same slots, drawn turned
-        self.portrait_btn = QPushButton("세로 보기")
+        self.portrait_btn = QPushButton()
         self.portrait_btn.setCheckable(True)
-        self.portrait_btn.setToolTip("보드를 반시계 방향으로 90도 돌려 쓸 때의 그림으로 바꿉니다. "
-                                     "키·노브 번호와 설정은 그대로입니다")
         self.portrait_btn.toggled.connect(self.set_portrait)
         self.portrait_btn.setVisible(False)
         view_row = QHBoxLayout()
@@ -175,7 +170,8 @@ class MainWindow(QMainWindow):
 
         # Capacity meter
         cap = QHBoxLayout()
-        cap.addWidget(QLabel("저장 용량:"))
+        self.capacity_title = QLabel()
+        cap.addWidget(self.capacity_title)
         self.capacity_bar = QProgressBar()
         self.capacity_bar.setTextVisible(True)
         cap.addWidget(self.capacity_bar, 1)
@@ -183,18 +179,17 @@ class MainWindow(QMainWindow):
 
         # Actions
         actions = QHBoxLayout()
-        self.read_btn = QPushButton("장치에서 읽기")
+        self.read_btn = QPushButton()
         self.read_btn.clicked.connect(self.read_from_device)
-        self.save_btn = QPushButton("장치에 저장")
+        self.save_btn = QPushButton()
         self.save_btn.clicked.connect(self.save_to_device)
-        self.test_btn = QPushButton("테스트 입력")
+        self.test_btn = QPushButton()
         self.test_btn.clicked.connect(self.start_test)
-        self.reset_btn = QPushButton("공장 초기화")
-        self.reset_btn.setToolTip(RESET_TIP)
+        self.reset_btn = QPushButton()
         self.reset_btn.clicked.connect(self.factory_reset)
-        self.export_btn = QPushButton("JSON 내보내기")
+        self.export_btn = QPushButton()
         self.export_btn.clicked.connect(self.export_json)
-        self.import_btn = QPushButton("JSON 불러오기")
+        self.import_btn = QPushButton()
         self.import_btn.clicked.connect(self.import_json)
         for b in (self.read_btn, self.save_btn, self.test_btn, self.reset_btn):
             actions.addWidget(b)
@@ -209,6 +204,68 @@ class MainWindow(QMainWindow):
         self.version_label.setStyleSheet("color: palette(mid);")
         self.statusBar().addPermanentWidget(self.version_label)
         self.editor.set_slot(0, self.slots[0])
+
+        # Language menu (user 2026-12-07): the texts change at once
+        self.language_menu = self.menuBar().addMenu("")
+        self.language_group = QActionGroup(self)
+        self.language_group.setExclusive(True)
+        self.language_actions: dict[str, QAction] = {}
+        for code, name in i18n.languages().items():
+            act = QAction(name, self, checkable=True)     # each in its own language
+            act.triggered.connect(lambda _=False, c=code: self.set_language(c))
+            self.language_group.addAction(act)
+            self.language_menu.addAction(act)
+            self.language_actions[code] = act
+        self.retranslate()
+        self._stop_i18n = i18n.on_change(self._language_changed)
+
+    def retranslate(self) -> None:
+        """Put every fixed text in again in the current language (also called
+        when the language changes); the changing texts come from the refreshes."""
+        self.language_menu.setTitle(tr("언어(Language)"))
+        act = self.language_actions.get(i18n.language())   # packs are read once, at start
+        if act:
+            act.setChecked(True)
+        self.refresh_btn.setText(tr("새로고침"))
+        self.refresh_btn.setToolTip(tr("장치 상태를 다시 확인합니다"))
+        self.flash_btn.setText(tr("펌웨어 업데이트"))
+        self.flash_btn.setToolTip(tr("새 펌웨어(.hex)를 키보드에 올립니다"))
+        for i in range(self.board_combo.count()):
+            spec = boards.find(self.board_combo.itemData(i))
+            if spec is None:
+                continue
+            self.board_combo.setItemText(i, tr("{name} (보류)", name=spec.name) if spec.on_hold else spec.name)
+            self.board_combo.setItemData(i, spec.description_text + (f"\n{spec.led_help}" if spec.leds else ""),
+                                         Qt.ToolTipRole)
+        self.board_combo.setToolTip(tr(BOARD_COMBO_HINT))
+        self.dev_box.setTitle(tr("키 / 노브 선택"))
+        self.portrait_btn.setToolTip(tr("보드를 반시계 방향으로 90도 돌려 쓸 때의 그림으로 바꿉니다. "
+                                        "키·노브 번호와 설정은 그대로입니다"))
+        self.capacity_title.setText(tr("저장 용량:"))
+        self.read_btn.setText(tr("장치에서 읽기"))
+        self.save_btn.setText(tr("장치에 저장"))
+        self.test_btn.setText(tr("테스트 입력"))
+        self.reset_btn.setText(tr("공장 초기화"))
+        self.reset_btn.setToolTip(tr(RESET_TIP))
+        self.export_btn.setText(tr("JSON 내보내기"))
+        self.import_btn.setText(tr("JSON 불러오기"))
+        self.version_label.setText(version_text())
+        self.lock_editor.retranslate()
+        self.editor.retranslate()
+        self.device_view.retranslate()
+
+    def set_language(self, lang: str) -> None:
+        """[언어] menu: switch now and remember it for the next start."""
+        self.settings.setValue(i18n.SETTINGS_KEY, lang)
+        self.settings.sync()
+        i18n.set_language(lang)
+
+    def _language_changed(self, _lang: str) -> None:
+        self.retranslate()
+        if hasattr(self, "_poll"):          # after __init__: the changing texts too
+            self._apply_view()
+            self._refresh_all()
+            self._update_title()
 
     # ------------------------------------------------------------ dialogs (overridable in tests)
     def ask(self, title: str, text: str) -> bool:
@@ -232,12 +289,12 @@ class MainWindow(QMainWindow):
         QMessageBox.warning(self, title, text)
 
     def choose_save_path(self) -> str:
-        path, _ = QFileDialog.getSaveFileName(self, "JSON 내보내기", "macro-keyboard.json",
-                                              "JSON 파일 (*.json)")
+        path, _ = QFileDialog.getSaveFileName(self, tr("JSON 내보내기"), "macro-keyboard.json",
+                                              tr("JSON 파일 (*.json)"))
         return path
 
     def choose_open_path(self) -> str:
-        path, _ = QFileDialog.getOpenFileName(self, "JSON 불러오기", "", "JSON 파일 (*.json)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("JSON 불러오기"), "", tr("JSON 파일 (*.json)"))
         return path
 
     # ------------------------------------------------------------ state helpers
@@ -296,19 +353,19 @@ class MainWindow(QMainWindow):
         chars = p.blob_size(self.slots) - fixed
         self.capacity_bar.setMaximum(cap)
         self.capacity_bar.setValue(min(used, cap))
-        suffix = "" if self.connected else " (장치 미연결, 기본값 기준)"
+        suffix = "" if self.connected else tr(" (장치 미연결, 기본값 기준)")
         if used > cap:
             self.capacity_bar.setFormat(
-                f"{chars}자 입력 · {used - cap}자 초과! ({used} / {cap} 바이트){suffix}")
+                tr("{chars}자 입력 · {value}자 초과! ({used} / {cap} 바이트){suffix}", chars=chars, value=used - cap, used=used, cap=cap, suffix=suffix))
             self.capacity_bar.setStyleSheet("QProgressBar::chunk { background: #c62828; }")
         else:
             self.capacity_bar.setFormat(
-                f"{chars}자 입력 · {cap - used}자 더 입력 가능 ({used} / {cap} 바이트){suffix}")
+                tr("{chars}자 입력 · {value}자 더 입력 가능 ({used} / {cap} 바이트){suffix}", chars=chars, value=cap - used, used=used, cap=cap, suffix=suffix))
             self.capacity_bar.setStyleSheet("")
         self.capacity_bar.setToolTip(
-            f"{len(self.slots)}개 슬롯 전체의 글자 수입니다. {{ENTER}} 같은 매크로 표기도 쓴 글자 수만큼 차지합니다.\n"
-            f"헤더와 슬롯 길이 정보로 {fixed}바이트가 고정으로 쓰입니다."
-            + (f"\n패턴 암호가 {used - chars - fixed}바이트를 씁니다."
+            tr("{len}개 슬롯 전체의 글자 수입니다. {{ENTER}} 같은 매크로 표기도 쓴 글자 수만큼 차지합니다.\n헤더와 슬롯 길이 정보로 "
+               "{fixed}바이트가 고정으로 쓰입니다.", len=len(self.slots), fixed=fixed)
+            + (tr("\n패턴 암호가 {value}바이트를 씁니다.", value=used - chars - fixed)
                if self.lock else ""))
         self._refresh_buttons()
 
@@ -318,18 +375,17 @@ class MainWindow(QMainWindow):
         if self.connected:
             info = self.client.info
             if info.blocked:
-                state, color = "🔒 잠김 - 5번 틀려서 입력을 막았습니다. 키보드를 다시 꽂으세요", "#c62828"
+                state, color = tr("🔒 잠김 - 5번 틀려서 입력을 막았습니다. 키보드를 다시 꽂으세요"), "#c62828"
             elif info.locked:
-                state, color = (f"🔒 잠김 - 키보드에서 {info.board.hold_name}를 2초 누른 뒤 "
-                                "패턴 암호를 입력하세요", "#e65100")
+                state, color = (tr("🔒 잠김 - 키보드에서 {hold_name}를 2초 누른 뒤 패턴 암호를 입력하세요", hold_name=info.board.hold_name), "#e65100")
             elif info.lock_flags & p.LOCK_FLAG_SET:
-                state, color = "● 연결됨 - 잠금 풀림", "#2e7d32"
+                state, color = tr("● 연결됨 - 잠금 풀림"), "#2e7d32"
             else:
-                state, color = "● 연결됨 - 잠금 안 씀", "#2e7d32"
+                state, color = tr("● 연결됨 - 잠금 안 씀"), "#2e7d32"
             board = f"{boards.display_name(info.board.name)} ({info.board.summary})"
             if info.board_info is None:
-                board += " · 보드 정보 없음"
-            lines = [state, f"{board} / 용량 {info.capacity}바이트", info.fw_text]
+                board += tr(" · 보드 정보 없음")
+            lines = [state, tr("{board} / 용량 {capacity}바이트", board=board, capacity=info.capacity), info.fw_text]
             tip = self.client.transport.description if self.client.transport else ""
             if self.battery:
                 tip = "\n".join(t for t in (self.battery.detail, tip) if t)
@@ -337,11 +393,11 @@ class MainWindow(QMainWindow):
             if spec and spec.leds:
                 tip = "\n".join(t for t in (tip, spec.led_help) if t)
             self.conn_label.setToolTip(tip)
-            self.connect_btn.setText("연결 끊기")
+            self.connect_btn.setText(tr("연결 끊기"))
         else:
-            lines, color = ["○ 연결 안 됨"], "#757575"
+            lines, color = [tr("○ 연결 안 됨")], "#757575"
             self.conn_label.setToolTip("")
-            self.connect_btn.setText("연결")
+            self.connect_btn.setText(tr("연결"))
         head, *rest = (html.escape(line) for line in lines)
         if self.connected and self.battery:
             text = html.escape(self.battery.text)
@@ -369,7 +425,7 @@ class MainWindow(QMainWindow):
             self._add_board_item(self.board.name, self.board.summary)
             i = self.board_combo.count() - 1
         self.board_combo.setCurrentIndex(i)
-        self.board_combo.setToolTip(f"{self.board_combo.itemData(i, Qt.ToolTipRole) or ''}\n{BOARD_COMBO_HINT}")
+        self.board_combo.setToolTip(f"{self.board_combo.itemData(i, Qt.ToolTipRole) or ''}\n{tr(BOARD_COMBO_HINT)}")
         self.board_combo.setEnabled(not self.connected)
 
     def _refresh_buttons(self) -> None:
@@ -394,16 +450,16 @@ class MainWindow(QMainWindow):
         self.lock_editor.setEnabled(on and ((supported and board_lock) or bool(self.lock)))  # still lets a pattern be cleared
         self.lock_editor.setToolTip(
             "" if supported and board_lock else
-            "이 보드(펌웨어)는 잠금을 쓸 수 없습니다" if supported else
-            "이 펌웨어는 잠금을 지원하지 않습니다 (펌웨어 v1.1 이상 필요)")
+            tr("이 보드(펌웨어)는 잠금을 쓸 수 없습니다") if supported else
+            tr("이 펌웨어는 잠금을 지원하지 않습니다 (펌웨어 v1.1 이상 필요)"))
         self.lock_editor.set_autolock_supported(not on or self.client.info.supports_autolock,
                                                 self.client.info.autolock_problem if on else "")
 
     def _update_title(self) -> None:
         # The keyboard being edited (connected, or picked in the board list)
-        parts = [f"{APP_TITLE} v{VERSION}", f"{boards.current_name(self.board.name)} ({self.board.summary})"]
+        parts = [f"{tr(APP_TITLE)} v{VERSION}", f"{boards.current_name(self.board.name)} ({self.board.summary})"]
         if self._mock_label:
-            parts.append(self._mock_label)
+            parts.append(tr(self._mock_label))
         self.setWindowTitle(("* " if self.has_unsaved() else "") + " — ".join(parts))
 
     # ------------------------------------------------------------ slot editing
@@ -480,7 +536,7 @@ class MainWindow(QMainWindow):
         self.portrait_btn.setChecked(portrait)
         self.portrait_btn.blockSignals(False)
         self.portrait_btn.setVisible(rotatable)
-        self.portrait_btn.setText("가로 보기" if portrait else "세로 보기")
+        self.portrait_btn.setText(tr("가로 보기") if portrait else tr("세로 보기"))
         self.device_view.set_board(self.board, portrait=portrait)
         self.device_view.select(self.current if self.current < len(self.device_view.buttons) else 0)
 
@@ -530,7 +586,7 @@ class MainWindow(QMainWindow):
             transport = self._connect_fn()
         except TransportError as e:
             if not quiet:
-                self.error("연결 실패", str(e))
+                self.error(tr("연결 실패"), str(e))
             return False
         client = DeviceClient(transport)
         try:
@@ -538,11 +594,10 @@ class MainWindow(QMainWindow):
         except DeviceError as e:
             client.close()
             if not quiet:
-                self.error("연결 실패", str(e))
+                self.error(tr("연결 실패"), str(e))
             return False
         if client.info.board != self.board and self.has_unsaved() and not self.ask(
-                "다른 키보드", f"배치가 다른 키보드({client.info.board.summary})가 연결되었습니다.\n"
-                "화면의 저장하지 않은 편집 내용을 지우고 이 키보드로 바꿀까요?"):
+                tr("다른 키보드"), tr("배치가 다른 키보드({summary})가 연결되었습니다.\n화면의 저장하지 않은 편집 내용을 지우고 이 키보드로 바꿀까요?", summary=client.info.board.summary)):
             client.close()
             return False
         self.client = client
@@ -552,15 +607,14 @@ class MainWindow(QMainWindow):
         self.board_identified = client.info.board_info is not None
         self.set_board(client.info.board)
         self._refresh_all()
-        self.statusBar().showMessage("장치에 연결했습니다", 3000)
+        self.statusBar().showMessage(tr("장치에 연결했습니다"), 3000)
         if client.info.locked:
             self.statusBar().showMessage(
-                f"장치가 잠겨 있습니다. 키보드에서 {client.info.board.hold_name}를 2초 누른 뒤 "
-                "패턴 암호를 입력하면 설정을 읽어옵니다", 8000)
+                tr("장치가 잠겨 있습니다. 키보드에서 {hold_name}를 2초 누른 뒤 패턴 암호를 입력하면 설정을 읽어옵니다", hold_name=client.info.board.hold_name), 8000)
         elif not self.has_unsaved():
             self.read_from_device(confirm=False)
         else:
-            self.statusBar().showMessage("편집 중인 내용이 있어 자동으로 읽지 않았습니다", 5000)
+            self.statusBar().showMessage(tr("편집 중인 내용이 있어 자동으로 읽지 않았습니다"), 5000)
         return True
 
     def disconnect_device(self) -> None:
@@ -591,9 +645,9 @@ class MainWindow(QMainWindow):
         try:
             self.check_lock()
             self.read_battery()
-            self.statusBar().showMessage("장치 상태를 확인했습니다", 3000)
+            self.statusBar().showMessage(tr("장치 상태를 확인했습니다"), 3000)
         except DeviceError as e:
-            self._handle_device_error("새로고침 실패", e)
+            self._handle_device_error(tr("새로고침 실패"), e)
         self._refresh_all()
 
     def check_lock(self) -> None:
@@ -603,9 +657,9 @@ class MainWindow(QMainWindow):
         self._refresh_connection()
         if not was_locked and self.device_locked:
             self.clear_config()
-            self.statusBar().showMessage("키보드가 다시 잠겨서 화면의 설정을 지웠습니다", 5000)
+            self.statusBar().showMessage(tr("키보드가 다시 잠겨서 화면의 설정을 지웠습니다"), 5000)
         elif was_locked and not self.device_locked:
-            self.statusBar().showMessage("잠금이 풀렸습니다", 3000)
+            self.statusBar().showMessage(tr("잠금이 풀렸습니다"), 3000)
             if not self.has_unsaved():
                 self.read_from_device(confirm=False)
 
@@ -644,7 +698,7 @@ class MainWindow(QMainWindow):
                 present = True
             if not present:
                 self.disconnect_device()
-                self.statusBar().showMessage("장치 연결이 끊겼습니다", 5000)
+                self.statusBar().showMessage(tr("장치 연결이 끊겼습니다"), 5000)
                 return
         if self.client.info.supports_lock:
             try:
@@ -658,8 +712,7 @@ class MainWindow(QMainWindow):
         return e.cmd == p.Cmd.COMMIT_NICK and e.status in NICK_REFUSED_STATUSES
 
     def nickname_refused_text(self) -> str:
-        return (f"매크로를 줄여야 별명을 저장할 수 있습니다 "
-                f"(지금 {self.blob_size()}/{self.capacity}바이트)")
+        return (tr("매크로를 줄여야 별명을 저장할 수 있습니다 (지금 {blob_size}/{capacity}바이트)", blob_size=self.blob_size(), capacity=self.capacity))
 
     def _handle_device_error(self, title: str, e: Exception) -> None:
         if isinstance(e, NotConnectedError):
@@ -674,10 +727,10 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ device actions
     def read_from_device(self, confirm: bool = True) -> bool:
         if not self.connected:
-            self.error("읽기", "장치가 연결되어 있지 않습니다")
+            self.error(tr("읽기"), tr("장치가 연결되어 있지 않습니다"))
             return False
         if confirm and self.has_unsaved() and not self.ask(
-                "장치에서 읽기", "저장하지 않은 편집 내용이 있습니다.\n장치의 내용으로 덮어쓸까요?"):
+                tr("장치에서 읽기"), tr("저장하지 않은 편집 내용이 있습니다.\n장치의 내용으로 덮어쓸까요?")):
             return False
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
@@ -685,15 +738,15 @@ class MainWindow(QMainWindow):
             nicknames = self._read_nicknames()
         except DeviceError as e:
             QApplication.restoreOverrideCursor()
-            self._handle_device_error("읽기 실패", e)
+            self._handle_device_error(tr("읽기 실패"), e)
             return False
         QApplication.restoreOverrideCursor()
         self._load_slots(cfg.slots, cfg.lock, from_device=True, autolock=cfg.autolock,
                          nicknames=nicknames)
         if cfg.valid:
-            self.statusBar().showMessage("장치에서 설정을 읽었습니다", 3000)
+            self.statusBar().showMessage(tr("장치에서 설정을 읽었습니다"), 3000)
         else:
-            self.statusBar().showMessage(f"장치에 저장된 설정 없음 — 빈 슬롯으로 시작합니다 ({cfg.reason})", 8000)
+            self.statusBar().showMessage(tr("장치에 저장된 설정 없음 — 빈 슬롯으로 시작합니다 ({reason})", reason=cfg.reason), 8000)
         return True
 
     def _read_nicknames(self) -> list[str]:
@@ -704,28 +757,27 @@ class MainWindow(QMainWindow):
 
     def save_to_device(self, confirm: bool = True) -> bool:
         if not self.connected:
-            self.error("저장", "장치가 연결되어 있지 않습니다")
+            self.error(tr("저장"), tr("장치가 연결되어 있지 않습니다"))
             return False
         problem = self.state.save_problem(self.capacity, self.client.info.supports_nicknames)
         if problem:
-            self.error("저장할 수 없음", problem.message)
+            self.error(tr("저장할 수 없음"), problem.message)
             if problem.slot is not None:
                 self.select_slot(problem.slot)
             return False
         size = self.blob_size()
         was_locked = self.device_locked
         if was_locked:
-            question = ("장치가 잠겨 있어 저장된 설정을 읽지 못했습니다.\n"
-                        "저장하면 장치의 기존 문자열과 패턴 암호를 모두 지우고 지금 화면의 내용으로 바꿉니다.\n\n"
-                        f"{len(self.slots)}개 슬롯 전체({size}바이트)를 저장할까요?")
+            question = (tr("장치가 잠겨 있어 저장된 설정을 읽지 못했습니다.\n저장하면 장치의 기존 문자열과 패턴 암호를 모두 지우고 지금 화면의 내용으로 바꿉니다.\n"
+                           "\n{len}개 슬롯 전체({size}바이트)를 저장할까요?", len=len(self.slots), size=size))
         else:
-            question = f"{len(self.slots)}개 슬롯 전체({size}바이트)를 장치에 저장할까요?"
-        lock_note = (f"\n패턴 암호: {p.lock_text(self.lock, self.board)}" if self.lock
-                     else "\n패턴 암호: 없음")
+            question = tr("{len}개 슬롯 전체({size}바이트)를 장치에 저장할까요?", len=len(self.slots), size=size)
+        lock_note = (tr("\n패턴 암호: {lock_text}", lock_text=p.lock_text(self.lock, self.board)) if self.lock
+                     else tr("\n패턴 암호: 없음"))
         if self.lock:
-            minutes = f"{self.autolock}분" if self.autolock else "끔"
-            lock_note += f"\n자동 잠금: {minutes}"
-        if confirm and not self.ask("장치에 저장", question + lock_note):
+            minutes = tr("{autolock}분", autolock=self.autolock) if self.autolock else tr("끔")
+            lock_note += tr("\n자동 잠금: {minutes}", minutes=minutes)
+        if confirm and not self.ask(tr("장치에 저장"), question + lock_note):
             return False
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
@@ -744,7 +796,7 @@ class MainWindow(QMainWindow):
             self.client.hello()   # lock flags may have changed
         except DeviceError as e:
             QApplication.restoreOverrideCursor()
-            self._handle_device_error("저장 실패", e)
+            self._handle_device_error(tr("저장 실패"), e)
             return False
         QApplication.restoreOverrideCursor()
         # nick_refused: the strings and pattern are stored; the nicknames stay unsaved ("*")
@@ -752,17 +804,17 @@ class MainWindow(QMainWindow):
         if nick_refused:
             self._refresh_all()
             self._update_title()
-            self.error("별명 저장 실패", f"문자열은 저장했습니다. {self.nickname_refused_text()}")
+            self.error(tr("별명 저장 실패"), tr("문자열은 저장했습니다. {nickname_refused_text}", nickname_refused_text=self.nickname_refused_text()))
             return False
         self._show_nickname()
         self._refresh_all()
         self._update_title()
-        self.statusBar().showMessage(f"장치에 저장했습니다 ({size}바이트)", 5000)
+        self.statusBar().showMessage(tr("장치에 저장했습니다 ({size}바이트)", size=size), 5000)
         if confirm:
-            msg = f"장치에 저장했습니다 ({size}바이트)."
+            msg = tr("장치에 저장했습니다 ({size}바이트).", size=size)
             if self.lock and not self.device_locked:
-                msg += "\n패턴 암호는 키보드를 다시 꽂을 때부터 적용됩니다."
-            self.inform("저장 완료", msg)
+                msg += tr("\n패턴 암호는 키보드를 다시 꽂을 때부터 적용됩니다.")
+            self.inform(tr("저장 완료"), msg)
         return True
 
     def _sleep(self, seconds: float) -> None:   # tests: no waiting
@@ -788,7 +840,7 @@ class MainWindow(QMainWindow):
         Unlocked: offers to export the device's strings to JSON first. Locked:
         nothing is read (READ answers LOCKED), so no export is offered."""
         if not self.connected:
-            self.error("공장 초기화", "장치가 연결되어 있지 않습니다")
+            self.error(tr("공장 초기화"), tr("장치가 연결되어 있지 않습니다"))
             return False
         spec = boards.find(self.board.name)
         ble = self.client.info.supports_ble
@@ -802,33 +854,32 @@ class MainWindow(QMainWindow):
                 old_nicknames = self._read_nicknames()
             except DeviceError as e:
                 QApplication.restoreOverrideCursor()
-                self._handle_device_error("공장 초기화 실패", e)
+                self._handle_device_error(tr("공장 초기화 실패"), e)
                 return False
             QApplication.restoreOverrideCursor()
         if confirm:
-            what = ("장치의 모든 설정(키·노브 문자열, 키 별명, 패턴 암호, 자동 잠금)"
+            what = (tr("장치의 모든 설정(키·노브 문자열, 키 별명, 패턴 암호, 자동 잠금)")
                     if self.client.info.supports_nicknames else
-                    "장치의 모든 설정(키·노브 문자열, 패턴 암호, 자동 잠금)")
-            what += "과 블루투스 페어링을" if ble else "을"
-            text = f"{what} 지우고 공장 상태로 되돌립니다. 되돌릴 수 없습니다."
+                    tr("장치의 모든 설정(키·노브 문자열, 패턴 암호, 자동 잠금)"))
+            text = (tr("{what}과 블루투스 페어링을 지우고 공장 상태로 되돌립니다. 되돌릴 수 없습니다.", what=what)
+                    if ble else tr("{what}을 지우고 공장 상태로 되돌립니다. 되돌릴 수 없습니다.", what=what))
             if ble:
-                text += "\n블루투스 기기와는 다시 페어링해야 합니다. 키보드가 다시 시작합니다."
+                text += tr("\n블루투스 기기와는 다시 페어링해야 합니다. 키보드가 다시 시작합니다.")
             elif old_firmware:
-                text += "\n" + PAIRING_UNSUPPORTED_TEXT
+                text += "\n" + tr(PAIRING_UNSUPPORTED_TEXT)
             if locked:
-                text += ("\n\n장치가 잠겨 있어 저장된 설정을 읽지 않습니다. "
-                         "기존 문자열과 패턴 암호는 되찾을 수 없습니다.")
-                if not self.ask("공장 초기화", text + "\n\n계속할까요?"):
+                text += (tr("\n\n장치가 잠겨 있어 저장된 설정을 읽지 않습니다. 기존 문자열과 패턴 암호는 되찾을 수 없습니다."))
+                if not self.ask(tr("공장 초기화"), text + tr("\n\n계속할까요?")):
                     return False
             else:
                 used = sum(1 for s_ in cfg.slots if s_) if cfg.valid else 0
-                text += f"\n지금 장치의 키 매핑: {used}개"
+                text += tr("\n지금 장치의 키 매핑: {used}개", used=used)
                 if cfg.lock:
-                    text += ", 패턴 암호 있음"
+                    text += tr(", 패턴 암호 있음")
                 if self.has_unsaved():
-                    text += "\n저장하지 않은 화면의 편집 내용도 함께 사라집니다."
-                text += "\n\n초기화하기 전에 지금 장치의 설정을 JSON 파일로 저장해 두기를 권합니다."
-                pick = self.choose("공장 초기화", text, list(RESET_OPTIONS))
+                    text += tr("\n저장하지 않은 화면의 편집 내용도 함께 사라집니다.")
+                text += tr("\n\n초기화하기 전에 지금 장치의 설정을 JSON 파일로 저장해 두기를 권합니다.")
+                pick = self.choose(tr("공장 초기화"), text, [tr(o) for o in RESET_OPTIONS])
                 if pick == 0:
                     path = self.choose_save_path()
                     if not path:
@@ -837,12 +888,12 @@ class MainWindow(QMainWindow):
                         backup.save(path, cfg.slots, self.board,
                                     old_nicknames if self.nicknames_shown else None)
                     except OSError as e:
-                        self.error("내보내기 실패", f"{e}\n초기화하지 않았습니다.")
+                        self.error(tr("내보내기 실패"), tr("{e}\n초기화하지 않았습니다.", e=e))
                         return False
-                    self.statusBar().showMessage(f"내보냈습니다: {path}", 5000)
+                    self.statusBar().showMessage(tr("내보냈습니다: {path}", path=path), 5000)
                 elif pick != 1:
                     return False
-            if not self.ask("공장 초기화 (마지막 확인)", RESET_LAST_TEXT):
+            if not self.ask(tr("공장 초기화 (마지막 확인)"), tr(RESET_LAST_TEXT)):
                 return False
         blank = [""] * self.board.slot_count
         QApplication.setOverrideCursor(Qt.WaitCursor)
@@ -855,41 +906,41 @@ class MainWindow(QMainWindow):
             self.client.hello()     # no pattern any more: open
         except DeviceError as e:
             QApplication.restoreOverrideCursor()
-            self._handle_device_error("공장 초기화 실패", e)
+            self._handle_device_error(tr("공장 초기화 실패"), e)
             return False
         self._refresh_connection()
         self._load_slots(blank, [], from_device=True, autolock=0, nicknames=list(blank))
-        done = "공장 상태로 되돌렸습니다"
+        done = tr("공장 상태로 되돌렸습니다")
         if ble:
             try:
                 self.client.clear_bonds()        # closes the client: the keyboard resets
             except DeviceError as e:
                 QApplication.restoreOverrideCursor()
-                self._handle_device_error("공장 초기화 실패",
-                                          DeviceError(f"설정은 지웠지만 블루투스 페어링을 지우지 못했습니다: {e}"))
+                self._handle_device_error(tr("공장 초기화 실패"),
+                                          DeviceError(tr("설정은 지웠지만 블루투스 페어링을 지우지 못했습니다: {e}", e=e)))
                 return False
             back = self._reconnect_after_reset()
-            done += ", 블루투스 페어링도 지웠습니다"
+            done += tr(", 블루투스 페어링도 지웠습니다")
             if not back:
-                done += ". 키보드가 다시 연결되지 않았습니다. [연결]을 누르세요"
+                done += tr(". 키보드가 다시 연결되지 않았습니다. [연결]을 누르세요")
         elif old_firmware:
-            done += " (이 펌웨어는 블루투스 페어링을 지우지 못해 페어링은 남아 있습니다)"
+            done += tr(" (이 펌웨어는 블루투스 페어링을 지우지 못해 페어링은 남아 있습니다)")
         QApplication.restoreOverrideCursor()
         self.statusBar().showMessage(done, 5000)
         if confirm:
-            self.inform("공장 초기화 완료", done + ".")
+            self.inform(tr("공장 초기화 완료"), done + ".")
         return True
 
     def start_test(self, confirm: bool = True) -> bool:
         if not self.connected:
-            self.error("테스트 입력", "장치가 연결되어 있지 않습니다")
+            self.error(tr("테스트 입력"), tr("장치가 연결되어 있지 않습니다"))
             return False
         slot = self.current
-        msg = (f"{self.board.slot_label(slot)}의 문자열을 장치가 실제로 타이핑합니다.\n"
-               f"{TEST_COUNTDOWN_S}초 안에 입력받을 창(예: 메모장)을 클릭해 포커스를 옮기세요.")
+        msg = (tr("{slot_label}의 문자열을 장치가 실제로 타이핑합니다.\n{TEST_COUNTDOWN_S}초 안에 입력받을 창(예: 메모장)을 "
+                  "클릭해 포커스를 옮기세요.", slot_label=self.board.slot_label(slot), TEST_COUNTDOWN_S=TEST_COUNTDOWN_S))
         if self.is_modified(slot):
-            msg += "\n\n주의: 이 슬롯은 아직 저장하지 않았습니다. 장치에 저장된 내용이 입력됩니다."
-        if confirm and not self.ask("테스트 입력", msg + "\n\n계속할까요?"):
+            msg += tr("\n\n주의: 이 슬롯은 아직 저장하지 않았습니다. 장치에 저장된 내용이 입력됩니다.")
+        if confirm and not self.ask(tr("테스트 입력"), msg + tr("\n\n계속할까요?")):
             return False
         self._test_slot = slot
         self._countdown = TEST_COUNTDOWN_S
@@ -899,8 +950,8 @@ class MainWindow(QMainWindow):
         return True
 
     def _show_countdown(self) -> None:
-        self.test_btn.setText(f"{self._countdown}초 후 입력…")
-        self.statusBar().showMessage(f"{self._countdown}초 후 입력을 시작합니다. 입력받을 창을 클릭하세요.")
+        self.test_btn.setText(tr("{countdown}초 후 입력…", countdown=self._countdown))
+        self.statusBar().showMessage(tr("{countdown}초 후 입력을 시작합니다. 입력받을 창을 클릭하세요.", countdown=self._countdown))
 
     def _test_tick(self) -> None:
         self._countdown -= 1
@@ -908,26 +959,26 @@ class MainWindow(QMainWindow):
             self._show_countdown()
             return
         self._test_timer.stop()
-        self.test_btn.setText("테스트 입력")
+        self.test_btn.setText(tr("테스트 입력"))
         self.send_test(self._test_slot)
         self._refresh_buttons()
 
     def send_test(self, slot: int) -> bool:
         if not self.connected:
-            self.error("테스트 입력 실패", "장치 연결이 끊겼습니다")
+            self.error(tr("테스트 입력 실패"), tr("장치 연결이 끊겼습니다"))
             return False
         try:
             self.client.test(slot)
         except DeviceError as e:
-            self._handle_device_error("테스트 입력 실패", e)
+            self._handle_device_error(tr("테스트 입력 실패"), e)
             return False
-        self.statusBar().showMessage(f"{self.board.slot_label(slot)} 테스트 입력을 보냈습니다", 4000)
+        self.statusBar().showMessage(tr("{slot_label} 테스트 입력을 보냈습니다", slot_label=self.board.slot_label(slot)), 4000)
         return True
 
     # ------------------------------------------------------------ JSON backup
     def export_json(self, path: str | None = None) -> bool:
         if not self.connected:
-            self.error("내보내기", "장치를 연결한 뒤에 내보낼 수 있습니다")
+            self.error(tr("내보내기"), tr("장치를 연결한 뒤에 내보낼 수 있습니다"))
             return False
         path = path or self.choose_save_path()
         if not path:
@@ -936,14 +987,14 @@ class MainWindow(QMainWindow):
             backup.save(path, self.slots, self.board,
                         self.stored_nicknames() if self.nicknames_shown else None)
         except OSError as e:
-            self.error("내보내기 실패", str(e))
+            self.error(tr("내보내기 실패"), str(e))
             return False
-        self.statusBar().showMessage(f"내보냈습니다: {path}", 5000)
+        self.statusBar().showMessage(tr("내보냈습니다: {path}", path=path), 5000)
         return True
 
     def import_json(self, path: str | None = None) -> bool:
         if not self.connected:
-            self.error("불러오기", "장치를 연결한 뒤에 불러올 수 있습니다")
+            self.error(tr("불러오기"), tr("장치를 연결한 뒤에 불러올 수 있습니다"))
             return False
         path = path or self.choose_open_path()
         if not path:
@@ -951,7 +1002,7 @@ class MainWindow(QMainWindow):
         try:
             data = backup.load_backup(path, self.board)
         except backup.BackupError as e:
-            self.error("불러오기 실패", str(e))
+            self.error(tr("불러오기 실패"), str(e))
             return False
         slots, skipped = data.slots, data.skipped
         # A file without nicknames (older backups) keeps the ones on screen;
@@ -962,12 +1013,12 @@ class MainWindow(QMainWindow):
         self._load_slots(slots, from_device=False, nicknames=nicknames)
         notes = []
         if skipped:
-            notes.append("이 키보드에 없는 슬롯은 건너뛰었습니다: " + ", ".join(skipped))
+            notes.append(tr("이 키보드에 없는 슬롯은 건너뛰었습니다: ") + ", ".join(skipped))
         if cut:
-            notes.append(f"별명이 {p.NICKNAME_MAX_BYTES}바이트를 넘어 뒷부분을 잘랐습니다: " + ", ".join(cut))
+            notes.append(tr("별명이 {NICKNAME_MAX_BYTES}바이트를 넘어 뒷부분을 잘랐습니다: ", NICKNAME_MAX_BYTES=p.NICKNAME_MAX_BYTES) + ", ".join(cut))
         if notes:
-            self.inform("불러오기", "\n".join(notes))
-        self.statusBar().showMessage("불러왔습니다. 장치에 반영하려면 [장치에 저장]을 누르세요", 6000)
+            self.inform(tr("불러오기"), "\n".join(notes))
+        self.statusBar().showMessage(tr("불러왔습니다. 장치에 반영하려면 [장치에 저장]을 누르세요"), 6000)
         return True
 
     # ------------------------------------------------------------ firmware update
@@ -978,33 +1029,31 @@ class MainWindow(QMainWindow):
                 self.client.reboot_to_bootloader()   # closes the client
             except DeviceError as e:
                 self.disconnect_device()
-                return (f"업데이트 모드로 바꾸지 못했습니다 ({e}). "
-                        f"{self.reenter_boot}")
+                return (tr("업데이트 모드로 바꾸지 못했습니다 ({e}). {reenter_boot}", e=e, reenter_boot=self.reenter_boot))
             self.client = None
             self.battery = None
             self._battery_timer.stop()
             self.clear_config()
             spec = boards.find(self.board.name)
-            led = spec.boot_led if spec and spec.hidboot else "LED가 보라색입니다"
-            return f"키보드를 업데이트 모드로 바꿨습니다. 잠시 기다리세요 ({led})"
-        reason = "잠겨 있어서" if self.connected else "연결되어 있지 않아서"
+            led = spec.boot_led_text if spec and spec.hidboot else tr("LED가 보라색입니다")
+            return tr("키보드를 업데이트 모드로 바꿨습니다. 잠시 기다리세요 ({led})", led=led)
+        reason = tr("잠겨 있어서") if self.connected else tr("연결되어 있지 않아서")
         if self.connected:
             self.disconnect_device()
-        return (f"키보드가 {reason} 자동으로 업데이트 모드로 바꿀 수 없습니다. "
-                f"{self.reenter_boot}")
+        return (tr("키보드가 {reason} 자동으로 업데이트 모드로 바꿀 수 없습니다. {reenter_boot}", reason=reason, reenter_boot=self.reenter_boot))
 
     @property
     def boot_hint(self) -> str:
         """How to plug this keyboard in to reach the bootloader (board list)."""
         spec = boards.find(self.board.name)
-        return spec.boot_hint if spec else "업데이트 모드 진입 방법대로"
+        return spec.boot_hint if spec else tr("업데이트 모드 진입 방법대로")
 
     @property
     def reenter_boot(self) -> str:
         """e.g. "키보드를 뽑았다가 키 7을 누른 채 다시 꽂으세요" (SW1 boards: switch off and on)."""
         spec = boards.find(self.board.name)
         return (spec.reenter_boot("세요") if spec
-                else f"키보드를 뽑았다가 {self.boot_hint} 다시 꽂으세요")
+                else tr("키보드를 뽑았다가 {boot_hint} 다시 꽂으세요", boot_hint=self.boot_hint))
 
     def make_firmware_dialog(self) -> FirmwareDialog:
         return FirmwareDialog(self.prepare_bootloader, self.flash_command_fn, self,
@@ -1019,11 +1068,11 @@ class MainWindow(QMainWindow):
 
     def update_firmware(self) -> bool:
         if self._mock:
-            self.inform("펌웨어 업데이트", "모의 장치에서는 펌웨어를 올릴 수 없습니다.")
+            self.inform(tr("펌웨어 업데이트"), tr("모의 장치에서는 펌웨어를 올릴 수 없습니다."))
             return False
         if self.has_unsaved() and not self.ask(
-                "펌웨어 업데이트",
-                "저장하지 않은 편집 내용이 있습니다. 펌웨어를 올리면 화면의 편집 내용이 지워집니다.\n계속할까요?"):
+                tr("펌웨어 업데이트"),
+                tr("저장하지 않은 편집 내용이 있습니다. 펌웨어를 올리면 화면의 편집 내용이 지워집니다.\n계속할까요?")):
             return False
         self._flashing = True
         try:
@@ -1034,7 +1083,7 @@ class MainWindow(QMainWindow):
         finally:
             self._flashing = False
         if ok:
-            self.statusBar().showMessage("펌웨어를 올렸습니다. 키보드에 다시 연결합니다", 5000)
+            self.statusBar().showMessage(tr("펌웨어를 올렸습니다. 키보드에 다시 연결합니다"), 5000)
             QTimer.singleShot(2000, lambda: self.connect_device(quiet=True))
         elif not self.connected:
             self._refresh_all()
@@ -1043,7 +1092,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------ closing
     def closeEvent(self, event: QCloseEvent) -> None:
         if self.has_unsaved() and not self.ask(
-                "종료", "장치에 저장하지 않은 편집 내용이 있습니다.\n저장하지 않고 종료할까요?"):
+                tr("종료"), tr("장치에 저장하지 않은 편집 내용이 있습니다.\n저장하지 않고 종료할까요?")):
             event.ignore()
             return
         self._poll.stop()
@@ -1056,7 +1105,7 @@ class MainWindow(QMainWindow):
 def make_mock_connector(mock: MockDevice) -> Callable[[], Transport]:
     def connect() -> Transport:
         if mock.in_bootloader:
-            raise TransportError("모의 장치가 부트로더 모드입니다")
+            raise TransportError(tr("모의 장치가 부트로더 모드입니다"))
         mock.reconnect()
         return mock
     return connect
@@ -1080,9 +1129,17 @@ NICK_REFUSED_STATUSES = (p.Status.TOO_BIG,)
 SETTINGS_ORG, SETTINGS_APP = "MacroKeyboard", "MacroKeyboardGUI"
 
 # The mock acts like the newest firmware
-BOARD_COMBO_HINT = "연결 전에 보드를 골라 화면 구성을 미리 볼 수 있습니다. 연결되면 자동으로 맞춰집니다"
+BOARD_COMBO_HINT = N_("연결 전에 보드를 골라 화면 구성을 미리 볼 수 있습니다. 연결되면 자동으로 맞춰집니다")
 MOCK_FEATURES = p.BOARD_FEATURE_RGB_LED | p.BOARD_FEATURE_LOCK | p.BOARD_FEATURE_AUTO_LOCK
 MOCK_FW = p.SHORT_LOCK_FIRMWARE      # takes 2-step patterns
+
+
+def startup_language(settings: QSettings, system: str | None = None) -> str:
+    """The language picked last time; the first time the system's (ko, zh, else en)."""
+    saved = str(settings.value(i18n.SETTINGS_KEY, "") or "")
+    if saved in i18n.PACKS:
+        return saved
+    return i18n.from_locale(system if system is not None else QLocale.system().name())
 
 
 def build_window(use_mock: bool, mock_board: p.Board | None = None) -> MainWindow:
@@ -1092,7 +1149,7 @@ def build_window(use_mock: bool, mock_board: p.Board | None = None) -> MainWindo
                               board=p.Board(features=MOCK_FEATURES))
         else:
             mock = MockDevice(capacity=DEFAULT_CAPACITY, fw=MOCK_FW, board=mock_board)
-        return MainWindow(make_mock_connector(mock), auto_reconnect=False, mock_label="모의 장치")
+        return MainWindow(make_mock_connector(mock), auto_reconnect=False, mock_label=N_("모의 장치"))
     return MainWindow(HidTransport.open_first, auto_reconnect=True)
 
 
@@ -1103,6 +1160,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="모의 장치의 배치: 키 K개, 노브 N개, R행 (예: 12x2). --mock과 함께")
     args, qt_args = parser.parse_known_args(argv)
     app = QApplication([sys.argv[0], *qt_args])
+    i18n.set_language(startup_language(QSettings(SETTINGS_ORG, SETTINGS_APP)))
     win = build_window(args.mock or args.mock_board is not None, args.mock_board)
     win.show()
     if args.mock:

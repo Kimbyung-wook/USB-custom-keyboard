@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 
 from . import macro
 from . import protocol as p
+from .i18n import tr
 
 
 @dataclass(frozen=True)
@@ -136,16 +137,15 @@ class EditState:
         bad = self.invalid_slots()
         if bad:
             names = ", ".join(self.board.slot_label(i) for i in bad)
-            return SaveProblem(f"문법 오류가 있는 슬롯이 있습니다: {names}\n오류를 고친 뒤 다시 저장하세요.",
+            return SaveProblem(tr("문법 오류가 있는 슬롯이 있습니다: {names}\n오류를 고친 뒤 다시 저장하세요.", names=names),
                                bad[0])
         lock_err = p.lock_error(self.lock, self.board)
         if lock_err:
-            return SaveProblem(f"{lock_err}.\n패턴을 고치거나 모두 지운 뒤 다시 저장하세요.")
+            return SaveProblem(tr("{lock_err}.\n패턴을 고치거나 모두 지운 뒤 다시 저장하세요.", lock_err=lock_err))
         size = self.blob_size()
         if size > capacity:
-            msg = f"설정 크기({size}바이트)가 장치 용량({capacity}바이트)을 넘습니다."
+            msg = tr("설정 크기({size}바이트)가 장치 용량({capacity}바이트)을 넘습니다.", size=size, capacity=capacity)
             if nickname_area:
-                msg += ("\n펌웨어 1.7.3부터 설정 영역 일부(512바이트)를 키 별명에 씁니다. "
-                        "문자열을 줄인 뒤 저장하세요.")
+                msg += (tr("\n펌웨어 1.7.3부터 설정 영역 일부(512바이트)를 키 별명에 씁니다. 문자열을 줄인 뒤 저장하세요."))
             return SaveProblem(msg)
         return None

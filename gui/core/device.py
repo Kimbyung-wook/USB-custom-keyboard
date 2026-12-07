@@ -6,6 +6,7 @@ from typing import Callable
 
 from . import protocol as p
 from .transport import Transport, TransportError
+from .i18n import tr
 
 Progress = Callable[[int, int], None]   # (bytes done, bytes total)
 
@@ -15,7 +16,7 @@ class DeviceError(Exception):
 
 
 class NotConnectedError(DeviceError):
-    def __init__(self, msg: str = "장치가 연결되어 있지 않습니다"):
+    def __init__(self, msg: str = tr("장치가 연결되어 있지 않습니다")):
         super().__init__(msg)
 
 
@@ -28,7 +29,7 @@ class DeviceStatusError(DeviceError):
         self.cmd = cmd
         self.status = status
         name = p.Cmd(cmd).name if cmd in p.Cmd._value2member_map_ else f"0x{cmd:02X}"
-        super().__init__(f"{name} 실패: {p.status_message(status)}")
+        super().__init__(tr("{name} 실패: {status_message}", name=name, status_message=p.status_message(status)))
 
 
 class IncompatibleDeviceError(DeviceError):
@@ -39,7 +40,7 @@ class ConfigTooBigError(DeviceError):
     def __init__(self, size: int, capacity: int):
         self.size = size
         self.capacity = capacity
-        super().__init__(f"설정 크기({size}바이트)가 장치 용량({capacity}바이트)을 넘습니다")
+        super().__init__(tr("설정 크기({size}바이트)가 장치 용량({capacity}바이트)을 넘습니다", size=size, capacity=capacity))
 
 
 class DeviceClient:
@@ -83,8 +84,8 @@ class DeviceClient:
                 if time.monotonic() >= deadline:
                     break
         except TransportError as e:
-            raise NotConnectedError(f"장치와의 연결이 끊겼습니다 ({e})") from e
-        raise DeviceTimeoutError(f"장치가 응답하지 않습니다 ({p.Cmd(cmd).name}, {timeout_ms}ms 초과)")
+            raise NotConnectedError(tr("장치와의 연결이 끊겼습니다 ({e})", e=e)) from e
+        raise DeviceTimeoutError(tr("장치가 응답하지 않습니다 ({name}, {timeout_ms}ms 초과)", name=p.Cmd(cmd).name, timeout_ms=timeout_ms))
 
     def _request(self, cmd: int, args: bytes = b"", timeout_ms: int | None = None,
                  retry_busy: bool = True) -> p.Response:
@@ -112,16 +113,15 @@ class DeviceClient:
         try:
             info = p.parse_hello_result(resp.result)
         except p.BoardInfoError as e:
-            raise IncompatibleDeviceError(f"장치의 보드 정보가 올바르지 않습니다: {e}") from e
+            raise IncompatibleDeviceError(tr("장치의 보드 정보가 올바르지 않습니다: {e}", e=e)) from e
         if info.protocol_version not in p.SUPPORTED_PROTOCOL_VERSIONS:
             raise IncompatibleDeviceError(
-                f"지원하지 않는 프로토콜 버전입니다 (장치 v{info.protocol_version}, "
-                f"프로그램 v{p.PROTOCOL_VERSION}). 펌웨어 또는 프로그램을 업데이트하세요")
+                tr("지원하지 않는 프로토콜 버전입니다 (장치 v{protocol_version}, 프로그램 v{PROTOCOL_VERSION}). 펌웨어 "
+                   "또는 프로그램을 업데이트하세요", protocol_version=info.protocol_version, PROTOCOL_VERSION=p.PROTOCOL_VERSION))
         board = info.board
         if info.slot_count != board.slot_count:
             raise IncompatibleDeviceError(
-                f"슬롯 수가 맞지 않습니다 (장치 {info.slot_count}개, "
-                f"{board.summary} 배치라면 {board.slot_count}개)")
+                tr("슬롯 수가 맞지 않습니다 (장치 {slot_count}개, {summary} 배치라면 {slot_count2}개)", slot_count=info.slot_count, summary=board.summary, slot_count2=board.slot_count))
         self.info = info
         return info
 
@@ -133,7 +133,7 @@ class DeviceClient:
             resp = self._request(cmd, p.read_args(pos, n))
             got_off, data = p.parse_read_result(resp.result)
             if got_off != pos or not data:
-                raise DeviceError(f"{p.Cmd(cmd).name} 응답이 올바르지 않습니다 (오프셋 {got_off}, 길이 {len(data)})")
+                raise DeviceError(tr("{name} 응답이 올바르지 않습니다 (오프셋 {got_off}, 길이 {len})", name=p.Cmd(cmd).name, got_off=got_off, len=len(data)))
             out += data
         return bytes(out[:length])
 
@@ -176,17 +176,16 @@ class DeviceClient:
         """WRITE the encoded blob in chunks, then COMMIT. Returns blob size."""
         info = self._require_info()
         if autolock and not info.supports_autolock:
-            raise DeviceError(f"{info.autolock_problem}. 자동 잠금을 0분으로 두세요")
+            raise DeviceError(tr("{autolock_problem}. 자동 잠금을 0분으로 두세요", autolock_problem=info.autolock_problem))
         try:
             blob = p.encode_blob(slots, lock, info.board, autolock)
         except p.BlobError as e:
-            raise DeviceError(f"설정을 만들 수 없습니다: {e}") from e
+            raise DeviceError(tr("설정을 만들 수 없습니다: {e}", e=e)) from e
         if lock and not info.supports_lock:
-            raise DeviceError(f"펌웨어 v{info.fw_version}은 패턴 암호를 지원하지 않습니다. "
-                              "펌웨어를 업데이트하거나 패턴 암호를 지우세요")
+            raise DeviceError(tr("펌웨어 v{fw_version}은 패턴 암호를 지원하지 않습니다. 펌웨어를 업데이트하거나 패턴 암호를 지우세요", fw_version=info.fw_version))
         if lock and len(lock) < info.lock_min_steps:
-            raise DeviceError(f"펌웨어 v{info.fw_version}은 패턴 암호가 {info.lock_min_steps}단계 이상이어야 합니다. "
-                              f"펌웨어를 1.6.0 이상으로 업데이트하거나 패턴을 {info.lock_min_steps}단계 이상으로 만드세요")
+            raise DeviceError(tr("펌웨어 v{fw_version}은 패턴 암호가 {lock_min_steps}단계 이상이어야 합니다. 펌웨어를 1.6.0 이상으로 "
+                                 "업데이트하거나 패턴을 {lock_min_steps}단계 이상으로 만드세요", fw_version=info.fw_version, lock_min_steps=info.lock_min_steps))
         cap = info.capacity
         if check_capacity and len(blob) > cap:
             raise ConfigTooBigError(len(blob), cap)
@@ -206,7 +205,7 @@ class DeviceClient:
     def _require_nicknames(self) -> p.HelloInfo:
         info = self._require_info()
         if not info.supports_nicknames:
-            raise DeviceError("이 펌웨어는 키 별명을 지원하지 않습니다")
+            raise DeviceError(tr("이 펌웨어는 키 별명을 지원하지 않습니다"))
         return info
 
     def read_nicknames(self) -> list[str]:
@@ -220,12 +219,11 @@ class DeviceClient:
         info = self._require_nicknames()
         for i, name in enumerate(names):
             if p.nickname_bytes(name) > p.NICKNAME_MAX_BYTES:
-                raise DeviceError(f"{info.board.slot_label(i)} 별명이 "
-                                  f"{p.NICKNAME_MAX_BYTES}바이트를 넘습니다")
+                raise DeviceError(tr("{slot_label} 별명이 {NICKNAME_MAX_BYTES}바이트를 넘습니다", slot_label=info.board.slot_label(i), NICKNAME_MAX_BYTES=p.NICKNAME_MAX_BYTES))
         try:
             blob = p.encode_nick_blob(list(names), info.board)
         except p.BlobError as e:
-            raise DeviceError(f"별명을 만들 수 없습니다: {e}") from e
+            raise DeviceError(tr("별명을 만들 수 없습니다: {e}", e=e)) from e
         for offset in range(0, len(blob), p.MAX_CHUNK):
             self._request(p.Cmd.WRITE_NICK, p.write_args(offset, blob[offset:offset + p.MAX_CHUNK]))
         crc = p.crc16_ccitt_false(blob[p.BLOB_HEADER_SIZE:])
@@ -251,13 +249,13 @@ class DeviceClient:
         try:
             return p.parse_battery_result(resp.result)
         except ValueError as e:
-            raise DeviceError(f"배터리 응답이 올바르지 않습니다: {e}") from e
+            raise DeviceError(tr("배터리 응답이 올바르지 않습니다: {e}", e=e)) from e
 
     def clear_bonds(self) -> None:
         """CLEAR_BONDS: erase every Bluetooth pairing (fine while locked). The
         keyboard resets after the reply, so the client is closed; connect again."""
         if not self._require_info().supports_ble:
-            raise DeviceError("이 보드(펌웨어)는 블루투스 페어링 지우기를 지원하지 않습니다")
+            raise DeviceError(tr("이 보드(펌웨어)는 블루투스 페어링 지우기를 지원하지 않습니다"))
         try:
             self._request(p.Cmd.CLEAR_BONDS, retry_busy=False)
         except (DeviceTimeoutError, NotConnectedError):

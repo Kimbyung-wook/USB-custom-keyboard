@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import protocol as p
 from .macro import normalize_newlines
+from .i18n import tr
 
 FORMAT_NAME = "usb-mini-keyboard-6k1n"
 FORMAT_VERSION = 1
@@ -65,14 +66,14 @@ def read_backup(text: str, board: p.Board = p.DEFAULT_BOARD) -> Backup:
     try:
         doc = json.loads(text)
     except json.JSONDecodeError as e:
-        raise BackupError(f"JSON 형식이 올바르지 않습니다: {e}") from e
+        raise BackupError(tr("JSON 형식이 올바르지 않습니다: {e}", e=e)) from e
     if not isinstance(doc, dict) or doc.get("format") != FORMAT_NAME:
-        raise BackupError("이 프로그램의 백업 파일이 아닙니다 (format 값 불일치)")
+        raise BackupError(tr("이 프로그램의 백업 파일이 아닙니다 (format 값 불일치)"))
     if doc.get("version") != FORMAT_VERSION:
-        raise BackupError(f"지원하지 않는 백업 버전입니다 ({doc.get('version')})")
+        raise BackupError(tr("지원하지 않는 백업 버전입니다 ({get})", get=doc.get('version')))
     entries = doc.get("slots")
     if not isinstance(entries, list):
-        raise BackupError("slots 목록이 없습니다")
+        raise BackupError(tr("slots 목록이 없습니다"))
     names = board.slot_names
     slots = [""] * board.slot_count
     nicknames = [""] * board.slot_count
@@ -80,7 +81,7 @@ def read_backup(text: str, board: p.Board = p.DEFAULT_BOARD) -> Backup:
     skipped: list[str] = []
     for pos, entry in enumerate(entries):
         if not isinstance(entry, dict) or not isinstance(entry.get("macro"), str):
-            raise BackupError(f"slots[{pos}] 항목에 macro 문자열이 없습니다")
+            raise BackupError(tr("slots[{pos}] 항목에 macro 문자열이 없습니다", pos=pos))
         key = entry.get("key")
         if isinstance(key, str):
             if key not in names:
@@ -90,7 +91,7 @@ def read_backup(text: str, board: p.Board = p.DEFAULT_BOARD) -> Backup:
         else:
             idx = entry.get("slot", pos)
             if not isinstance(idx, int) or idx < 0:
-                raise BackupError(f"slots[{pos}]의 slot 번호가 올바르지 않습니다 ({idx})")
+                raise BackupError(tr("slots[{pos}]의 slot 번호가 올바르지 않습니다 ({idx})", pos=pos, idx=idx))
             if idx >= board.slot_count:
                 skipped.append(f"#{idx}")
                 continue
@@ -98,7 +99,7 @@ def read_backup(text: str, board: p.Board = p.DEFAULT_BOARD) -> Backup:
         if "nickname" in entry:
             nick = entry["nickname"]
             if not isinstance(nick, str):
-                raise BackupError(f"slots[{pos}]의 nickname이 문자열이 아닙니다")
+                raise BackupError(tr("slots[{pos}]의 nickname이 문자열이 아닙니다", pos=pos))
             nicknames[idx] = p.clean_nickname(nick)
             has_nicknames = True
     return Backup(slots, nicknames if has_nicknames else None, skipped)
@@ -119,5 +120,5 @@ def load_backup(path: str | Path, board: p.Board = p.DEFAULT_BOARD) -> Backup:
     try:
         text = Path(path).read_text(encoding="utf-8-sig")
     except OSError as e:
-        raise BackupError(f"파일을 읽을 수 없습니다: {e}") from e
+        raise BackupError(tr("파일을 읽을 수 없습니다: {e}", e=e)) from e
     return read_backup(text, board)

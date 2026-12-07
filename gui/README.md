@@ -193,6 +193,15 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
 - 용량은 HELLO가 알림: CH552 128바이트(합계 최대 102자), CH32V203 3584바이트(펌웨어 1.7.2까지 4096), CH573(SAYO_2B3) 2048바이트. 별명은 따로 512바이트라 이 용량에 안 들어감. 장치 미연결 상태와 `--mock`은 128바이트 기준
 - 넘치면 빨간색, 저장 불가
 
+### 화면 언어
+
+- 메뉴 [언어(Language)]: 한국어·English·中文(简体)·日本語. 고르면 재시작 없이 메인 창 글자가 바로 바뀜
+- 고른 언어는 GUI 설정(QSettings `ui/language`)에 기억. 처음 실행은 OS 언어(그 언어팩이 있으면 그것, 중국어는 모두 zh_CN, 없으면 영어)
+- 업데이트·처음 설치·JieLi 창은 모달이라 열 때의 언어로 그려짐
+- 번역 대상: ui·core의 사용자에게 보이는 모든 글자(오류·안내·장입 단계 포함). 주석·로그·개발용 CLI(`hidboot` 명령행, `--mock` 도움말, `lang_keys`)는 한국어. 보드·칩·키 이름은 번역 안 함
+- 영어·중국어·일본어 번역은 사용자 검수 전
+- 언어팩 구조와 새 언어 넣는 법: [언어팩](#언어팩-번역자-안내)
+
 ### 버튼
 
 | 버튼 | 동작 |
@@ -278,6 +287,7 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
 - 2026-11-17: 옛 보드 이름 별칭(MK6K1N → MK6K1NL), 보드 기능 비트를 펌웨어와 맞춤(MK6K1NL 0x03 → 0x0B 자동 잠금)
 - 2026-11-20: SAYO_2B3 LED 뜻 툴팁, JUZH_3B4 "(보류)" 표시. 문서 정리: 저장 용량에 CH573 2048바이트, JieLi 쓰기 상태 표기 통일(보류)
 - 2026-11-23 (1.7.3): 키 별명(별명 칸, 버튼 `별명 · N자`·맨 앞 `* `, JSON `nickname`, READ_NICK/WRITE_NICK/COMMIT_NICK), [처음 설치…] (wchisp 따로 설치)
+- 2026-12-07: 화면 언어 선택(한국어·English·中文(简体)·日本語)과 언어팩. 부트로더를 못 찾을 때 안내의 보드 표기를 보드 이름으로(예: "SAYO_3X3 7")
 
 ## 매크로 문법 요약
 
@@ -353,6 +363,9 @@ uv run python tools\capture_screens.py
 | `core/boards.py` | 보드 목록: 보드 이름, 배치, 부트로더 진입 설정, 업데이트 모드 안내, 펌웨어 파일 이름 |
 | `core/chips.py` | 칩 표: 칩 ID별 이름, 플래시 용량(CH32V203은 앱 영역), 지원 여부 |
 | `core/bootloader.py` | 업데이트 모드 칩 검색: WCH 드라이버(`CH375DLL64.dll`)로 Detect/ReadConfig만 보내 파트 번호, 칩 ID, 부트로더 버전을 읽음 |
+| `core/i18n.py` | 화면 언어: `tr()`·`N_()`(한국어 원문이 키), 언어팩 읽기(`load_packs`, `languages`). Qt 없음 |
+| `core/lang_keys.py` | 번역자 도구: 번역할 문장 목록, 빠진 문장·자리표시자 검사, 언어팩 틀 만들기 |
+| `lang/<코드>.json` | 언어팩(ko, en, zh_CN, ja). 형식은 [언어팩](#언어팩-번역자-안내) |
 | `core/version.py` | GUI 버전(`VERSION`)과 빌드 일자 표시. 빌드 일자는 빌드 때 생성되는 `_build_info.py`(gui/ 바로 아래)에서 읽음 |
 | `ui/install_dialog.py` | [처음 설치…] 창: CH32V203 부트로더 쓰기 → 앱 장입, CH573 전체 이미지 쓰기, 동의 체크, [wchisp 위치 지정…] |
 | `ui/jl_flash_dialog.py` | JieLi 보드(JUZH_3B4) 업데이트 창: UBOOT 진입·백업·쓰기(자리만)·재시작, 관리자 권한 안내 |
@@ -362,6 +375,36 @@ uv run python tools\capture_screens.py
 **이력**
 
 - 2026-12-06: 편집 상태·저장 검사를 메인 창에서 `core/edit_state.py`로 뗌(동작 변화 없음)
+- 2026-12-07: `core/i18n.py`, `core/lang_keys.py`, `lang/` 언어팩
+- 2026-12-07: exe에 기본 언어팩 4개 포함(build_gui.ps1)
+
+## 언어팩 (번역자 안내)
+
+- 파일: `gui/lang/<코드>.json` (UTF-8) = `{"code": "ja", "name": "日本語", "text": {"한국어 원문": "번역", ...}}`
+- 기본 4개: ko(빈 text), en, zh_CN, ja. 메뉴 순서도 이 순서, 그 밖의 팩은 코드 순
+- 읽는 곳(뒤가 같은 코드를 대체)
+  1. 번들 `gui/lang`
+  2. exe 옆 `lang\` 폴더(빌드본만)
+  3. 사용자 폴더 `%APPDATA%\MacroKeyboard\lang\`
+- 파일만 넣으면 메뉴에 나타남. 읽지 못하는 파일은 건너뜀
+- 빠지거나 빈 번역, 자리표시자가 안 맞는 번역은 한국어로 보임(멈추지 않음)
+- exe 빌드: `build_gui.ps1`이 기본 4개 팩(`gui/lang`)을 exe에 넣음(`--add-data`). exe 옆 `lang\`·`%APPDATA%\MacroKeyboard\lang\`는 새 언어 추가·기본 팩 덮어쓰기용
+
+### 새 언어 넣기
+
+1. 틀 만들기: `uv run python -m gui.core.lang_keys de --name Deutsch -o de.json`
+   - 모든 문장이 키, 값은 빈 문자열. 이미 있는 언어면 기존 번역 유지, 안 쓰는 문장은 빠짐
+2. 값 채우기 규칙
+   - `{이름}` 자리표시자는 그대로(순서는 바꿔도 됨, `{object}`는 한국어 조사라 빼도 됨)
+   - `{ENTER}`·`{CTRL+C}`·`{{`·`}}`, HTML 태그, `\n`, 앞뒤 공백은 그대로
+   - 보드·칩·키 이름(SAYO_3X3, CH32V203, SW1 …)은 번역 안 함
+   - 빈 값은 한국어로 보임
+3. 넣기: 개발 중엔 `gui/lang/`, 배포본은 exe 옆 `lang\` 또는 `%APPDATA%\MacroKeyboard\lang\` → 다시 실행하면 메뉴에 나타남
+4. 확인: `uv run python -m gui.core.lang_keys de` (빠진 문장 목록, 자리표시자 오류가 있으면 종료 코드 1)
+5. 기본 언어로 넣으려면 `i18n.BUILT_IN`에 코드 추가 → `uv run pytest`가 빠짐 0을 강제
+
+- 프로그램 문장이 바뀌면 1번 명령으로 틀을 다시 만들면 새 문장만 빈 값으로 더해짐
+- 시험: `tests/gui/test_i18n.py`(기본 4개 팩은 빠짐·남는 번역·자리표시자 오류 없음, 그 밖의 팩은 형식·자리표시자만)
 
 ## 알려진 제한
 

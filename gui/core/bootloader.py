@@ -14,6 +14,7 @@ from dataclasses import dataclass
 
 from . import chips
 from .flasher import FlashError
+from .i18n import tr
 
 DLL_NAME = "CH375DLL64.dll" if struct.calcsize("P") == 8 else "CH375DLL.dll"
 MAX_DEVICES = 8              # WCH driver indexes to try (it supports 16)
@@ -79,12 +80,11 @@ class WchDriver:
 
     def __init__(self):
         if sys.platform != "win32":
-            raise FlashError("칩 검색은 Windows에서만 지원합니다")
+            raise FlashError(tr("칩 검색은 Windows에서만 지원합니다"))
         try:
             dll = ctypes.WinDLL(DLL_NAME)
         except OSError as e:
-            raise FlashError(f"WCH 드라이버({DLL_NAME})가 없습니다. "
-                             "업데이트 모드용 드라이버를 설치하세요 (docs/TROUBLESHOOTING.md)") from e
+            raise FlashError(tr("WCH 드라이버({DLL_NAME})가 없습니다. 업데이트 모드용 드라이버를 설치하세요 (docs/TROUBLESHOOTING.md)", DLL_NAME=DLL_NAME)) from e
         dll.CH375OpenDevice.restype = ctypes.c_void_p
         dll.CH375OpenDevice.argtypes = [ctypes.c_ulong]
         dll.CH375CloseDevice.argtypes = [ctypes.c_ulong]

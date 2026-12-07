@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 
 from ..core import boards, bootloader, chips, flasher, hidboot, wchisp
 from ..core import protocol as p
+from ..core.i18n import tr
 
 # Repo build output (tools/build_fw.ps1): the board's own file first, then
 # the plain sketch output
@@ -56,7 +57,7 @@ class FirmwareDialog(QDialog):
                  keyboard: p.Board = p.DEFAULT_BOARD, identified: bool = True,
                  hid_scan_fn: HidScanFn | None = None, hid_flash_fn: HidFlashFn | None = None):
         super().__init__(parent)
-        self.setWindowTitle("펌웨어 업데이트")
+        self.setWindowTitle(tr("펌웨어 업데이트"))
         self.resize(640, 560)
         self._prepare = prepare
         self._command_fn = command_fn or self._default_command
@@ -80,19 +81,19 @@ class FirmwareDialog(QDialog):
 
         self.board_combo = QComboBox()
         for spec in boards.BOARDS:
-            self.board_combo.addItem(f"{spec.name} · {spec.description}", spec.name)
+            self.board_combo.addItem(f"{spec.name} · {spec.description_text}", spec.name)
         self.board_combo.setCurrentIndex(boards.BOARDS.index(known) if known else 0)
         self._pick_board()
         board_row = QHBoxLayout()
-        board_row.addWidget(QLabel("장입할 보드:"))
+        board_row.addWidget(QLabel(tr("장입할 보드:")))
         board_row.addWidget(self.board_combo, 1)
         self.board_label = QLabel()
         self.board_label.setWordWrap(True)
 
         self.path_edit = QLineEdit()
         self.path_edit.setReadOnly(True)
-        self.path_edit.setPlaceholderText("펌웨어 파일(.hex / .bin)을 고르세요")
-        self.browse_btn = QPushButton("파일 선택…")
+        self.path_edit.setPlaceholderText(tr("펌웨어 파일(.hex / .bin)을 고르세요"))
+        self.browse_btn = QPushButton(tr("파일 선택…"))
         self.browse_btn.clicked.connect(self.browse)
         row = QHBoxLayout()
         row.addWidget(self.path_edit, 1)
@@ -101,10 +102,10 @@ class FirmwareDialog(QDialog):
         self.size_label = QLabel()
         self.size_label.setWordWrap(True)
 
-        chips_title = QLabel("인식된 칩 (업데이트 모드)")
+        chips_title = QLabel(tr("인식된 칩 (업데이트 모드)"))
         chips_title.setStyleSheet("font-weight: bold;")
         self.chip_table = QTableWidget(0, 4)
-        self.chip_table.setHorizontalHeaderLabels(["번호", "파트 번호", "시리얼 번호 (칩 ID)", "부트로더"])
+        self.chip_table.setHorizontalHeaderLabels([tr("번호"), tr("파트 번호"), tr("시리얼 번호 (칩 ID)"), tr("부트로더")])
         self.chip_table.verticalHeader().setVisible(False)
         self.chip_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.chip_table.setSelectionMode(QAbstractItemView.NoSelection)
@@ -114,10 +115,10 @@ class FirmwareDialog(QDialog):
         self.chip_table.setMaximumHeight(130)
         self.chip_status = QLabel()
         self.chip_status.setWordWrap(True)
-        self.boot_btn = QPushButton("업데이트 모드로 전환")
-        self.boot_btn.setToolTip("연결되어 잠금이 풀린 키보드를 업데이트 모드로 바꿉니다")
+        self.boot_btn = QPushButton(tr("업데이트 모드로 전환"))
+        self.boot_btn.setToolTip(tr("연결되어 잠금이 풀린 키보드를 업데이트 모드로 바꿉니다"))
         self.boot_btn.clicked.connect(self.enter_bootloader)
-        self.scan_btn = QPushButton("다시 검색")
+        self.scan_btn = QPushButton(tr("다시 검색"))
         self.scan_btn.clicked.connect(self.scan)
         chip_buttons = QHBoxLayout()
         chip_buttons.addWidget(self.chip_status, 1)
@@ -127,7 +128,7 @@ class FirmwareDialog(QDialog):
         self.hint = QLabel()
         self.hint.setWordWrap(True)
 
-        self.stage_label = QLabel("대기")
+        self.stage_label = QLabel(tr("대기"))
         self.stage_label.setStyleSheet("font-weight: bold;")
         self.bar = QProgressBar()
         self.bar.setRange(0, 100)
@@ -136,14 +137,13 @@ class FirmwareDialog(QDialog):
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(500)
 
-        self.start_btn = QPushButton("장입")
+        self.start_btn = QPushButton(tr("장입"))
         self.start_btn.clicked.connect(self.start)
-        self.close_btn = QPushButton("닫기")
+        self.close_btn = QPushButton(tr("닫기"))
         self.close_btn.clicked.connect(self.cancel_or_close)
         # First install (no bootloader of ours yet): wchisp through the ROM bootloader
-        self.install_btn = QPushButton("처음 설치…")
-        self.install_btn.setToolTip("부트로더가 아직 없는 키보드(공장 펌웨어 또는 처음)에 "
-                                    "WCH ROM 부트로더로 부트로더와 앱을 설치합니다 (wchisp)")
+        self.install_btn = QPushButton(tr("처음 설치…"))
+        self.install_btn.setToolTip(tr("부트로더가 아직 없는 키보드(공장 펌웨어 또는 처음)에 WCH ROM 부트로더로 부트로더와 앱을 설치합니다 (wchisp)"))
         self.install_btn.clicked.connect(self.first_install)
         buttons = QHBoxLayout()
         buttons.addWidget(self.install_btn)
@@ -203,35 +203,33 @@ class FirmwareDialog(QDialog):
         k = self.keyboard
         name = boards.display_name(k.name)
         if not self.identified:
-            what = (f"목록에 없는 보드({k.name})" if boards.find(k.name) is None
-                    else "공장 펌웨어, 보드 정보가 없는 펌웨어(1.2.x 이하), 또는 연결 안 됨")
+            what = (tr("목록에 없는 보드({name})", name=k.name) if boards.find(k.name) is None
+                    else tr("공장 펌웨어, 보드 정보가 없는 펌웨어(1.2.x 이하), 또는 연결 안 됨"))
             self.board_label.setText(
-                f"⚠ 연결된 키보드를 식별할 수 없습니다({what}). 장입할 보드를 직접 고르세요. "
-                "고른 보드가 맞는지 키보드를 확인하세요.")
+                tr("⚠ 연결된 키보드를 식별할 수 없습니다({what}). 장입할 보드를 직접 고르세요. 고른 보드가 맞는지 키보드를 확인하세요.", what=what))
             self.board_label.setStyleSheet(f"color: {ORANGE};")
         elif self.other_board:
-            self.board_label.setText(f"⚠ 연결되어 있던 키보드는 {name}입니다. 다른 보드를 골랐습니다.")
+            self.board_label.setText(tr("⚠ 연결되어 있던 키보드는 {name}입니다. 다른 보드를 골랐습니다.", name=name))
             self.board_label.setStyleSheet(f"color: {ORANGE};")
         else:
-            self.board_label.setText(f"연결되어 있던 키보드: {name} · 업데이트 모드: {self.spec.enter_boot('기')}")
+            self.board_label.setText(tr("연결되어 있던 키보드: {name} · 업데이트 모드: {enter_boot}", name=name, enter_boot=self.spec.enter_boot("기")))
             self.board_label.setStyleSheet("")
         if not self.window_flash:
-            how = (f"{self.spec.power_off} <b>{self.spec.enter_boot('고')}</b>, PC에서 <code>{self.spec.flash_text}</code>를 "
-                   "실행하세요 (wchisp). 장입 뒤 브리지를 떼고 다시 꽂습니다. "
+            how = (tr("{power_off} <b>{enter_boot}</b>, PC에서 <code>{flash_text}</code>를 실행하세요 (wchisp). "
+                      "장입 뒤 브리지를 떼고 다시 꽂습니다. ", power_off=self.spec.power_off, enter_boot=self.spec.enter_boot("고"), flash_text=self.spec.flash_text)
                    if self.spec.flash_text else "")
-            self.hint.setText(f"⚠ {self.spec.name}({self.spec.chip_name})는 이 창으로 장입할 수 없습니다. "
-                              + how + "저장된 설정이 지워질 수 있으니 먼저 백업하세요.")
+            self.hint.setText(tr("⚠ {name}({chip_name})는 이 창으로 장입할 수 없습니다. ", name=self.spec.name, chip_name=self.spec.chip_name)
+                              + how + tr("저장된 설정이 지워질 수 있으니 먼저 백업하세요."))
             return
-        hint = ("키보드가 연결되어 있고 잠금이 풀려 있으면 [업데이트 모드로 전환]을 누르세요. "
-                f"잠겨 있거나 연결되어 있지 않으면 {self.spec.power_off} "
-                f"<b>{self.boot_hint}</b> 다시 {self.spec.power_on('세요')}. ")
+        hint = (tr("키보드가 연결되어 있고 잠금이 풀려 있으면 [업데이트 모드로 전환]을 누르세요. 잠겨 있거나 연결되어 있지 않으면 {power_off} "
+                   "<b>{boot_hint}</b> 다시 {power_on}. ", power_off=self.spec.power_off, boot_hint=self.boot_hint, power_on=self.spec.power_on("세요")))
         if self.spec.hidboot:
-            hint += f"업데이트 모드에서는 {self.spec.boot_led}. "
-            if self.spec.factory_boot:
-                hint += f"{self.spec.factory_boot}. "
-        elif not self.identified and self.spec.factory_boot:
-            hint += f"처음 설치(공장 펌웨어)라면: {self.spec.factory_boot}. "
-        self.hint.setText(hint + "칩이 목록에 나타나면 [장입]을 누릅니다. 키별 문자열과 패턴 암호는 그대로 남습니다.")
+            hint += tr("업데이트 모드에서는 {boot_led}. ", boot_led=self.spec.boot_led_text)
+            if self.spec.factory_boot_text:
+                hint += f"{self.spec.factory_boot_text}. "
+        elif not self.identified and self.spec.factory_boot_text:
+            hint += tr("처음 설치(공장 펌웨어)라면: {factory_boot}. ", factory_boot=self.spec.factory_boot_text)
+        self.hint.setText(hint + tr("칩이 목록에 나타나면 [장입]을 누릅니다. 키별 문자열과 패턴 암호는 그대로 남습니다."))
 
     def board_changed(self) -> None:
         self._pick_board()
@@ -244,8 +242,8 @@ class FirmwareDialog(QDialog):
     # ------------------------------------------------------------ dialogs (overridable in tests)
     def choose_hex_path(self) -> str:
         start = self.path_edit.text() or str(BUILD_DIR if BUILD_DIR.is_dir() else "")
-        kind = "펌웨어 (*.bin)" if self.spec.hidboot else "Intel HEX (*.hex)"
-        path, _ = QFileDialog.getOpenFileName(self, "펌웨어 파일 선택", start, kind)
+        kind = tr("펌웨어 (*.bin)") if self.spec.hidboot else "Intel HEX (*.hex)"
+        path, _ = QFileDialog.getOpenFileName(self, tr("펌웨어 파일 선택"), start, kind)
         return path
 
     def confirm(self, title: str, text: str) -> bool:
@@ -253,9 +251,9 @@ class FirmwareDialog(QDialog):
 
     def confirm_force(self, text: str) -> bool:
         """Explicit consent to write a file our bootloader refuses; [취소] is the default."""
-        box = QMessageBox(QMessageBox.Warning, "강제 장입", text, parent=self)
-        force_btn = box.addButton("강제 장입", QMessageBox.DestructiveRole)
-        cancel_btn = box.addButton("취소", QMessageBox.RejectRole)
+        box = QMessageBox(QMessageBox.Warning, tr("강제 장입"), text, parent=self)
+        force_btn = box.addButton(tr("강제 장입"), QMessageBox.DestructiveRole)
+        cancel_btn = box.addButton(tr("취소"), QMessageBox.RejectRole)
         box.setDefaultButton(cancel_btn)
         box.exec()
         return box.clickedButton() is force_btn
@@ -273,17 +271,17 @@ class FirmwareDialog(QDialog):
         self.hex = None
         try:
             if self.chip is None:
-                raise flasher.FlashError(f"{self.spec.name}의 칩({self.spec.chip_name})을 모릅니다")
+                raise flasher.FlashError(tr("{name}의 칩({chip_name})을 모릅니다", name=self.spec.name, chip_name=self.spec.chip_name))
             if self.spec.hidboot:
                 info = flasher.check_bin(path, self.chip)
             elif not self.chip.supported:
-                raise flasher.FlashError(f"{self.chip.name}: {self.chip.note}")
+                raise flasher.FlashError(f"{self.chip.name}: {tr(self.chip.note)}")
             else:
                 info = flasher.check_hex(path, self.chip)
             fid = info.firmware_id
             if fid and fid.chip != self.chip.name:
                 raise flasher.FlashError(
-                    f"{fid.chip}용 펌웨어입니다 ({fid.board} v{fid.version}). {self.spec.name}은 {self.chip.name}입니다")
+                    tr("{chip}용 펌웨어입니다 ({board} v{version}). {name}은 {name2}입니다", chip=fid.chip, board=fid.board, version=fid.version, name=self.spec.name, name2=self.chip.name))
         except flasher.FlashError as e:
 
             self.size_label.setText(f"✖ {e}")
@@ -292,13 +290,13 @@ class FirmwareDialog(QDialog):
             return False
         self.hex = info
         pct = info.size * 100 // self.chip.flash_size
-        text = f"{info.size} / {self.chip.flash_size}바이트 ({pct}%)"
+        text = tr("{size} / {flash_size}바이트 ({pct}%)", size=info.size, flash_size=self.chip.flash_size, pct=pct)
         warning = self.hex_warning
         if fid:
-            text += f" · {boards.display_name(fid.board)}용 ({fid.chip}) v{fid.version}"
+            text += tr(" · {display_name}용 ({chip}) v{version}", display_name=boards.display_name(fid.board), chip=fid.chip, version=fid.version)
         if warning and self.spec.hidboot:
             # Our bootloader refuses it (hidboot.board_mismatch) unless forced at [장입]
-            self.size_label.setText(f"⚠ {text} · {warning} · [장입]에서 강제 동의가 필요합니다")
+            self.size_label.setText(tr("⚠ {text_} · {warning} · [장입]에서 강제 동의가 필요합니다", text_=text, warning=warning))
             self.size_label.setStyleSheet(f"color: {RED};")
         elif warning:
             self.size_label.setText(f"⚠ {text} · {warning}")
@@ -316,9 +314,9 @@ class FirmwareDialog(QDialog):
             return ""
         fid = self.hex.firmware_id
         if fid is None:
-            return "식별 정보가 없는 펌웨어 (1.2.x 이하이거나 다른 펌웨어)"
+            return tr("식별 정보가 없는 펌웨어 (1.2.x 이하이거나 다른 펌웨어)")
         if not boards.same(fid.board, self.spec.name):
-            return f"다른 키보드({boards.display_name(fid.board)})용 펌웨어"
+            return tr("다른 키보드({display_name})용 펌웨어", display_name=boards.display_name(fid.board))
         return ""
 
     # ------------------------------------------------------------ chips
@@ -349,7 +347,7 @@ class FirmwareDialog(QDialog):
         except hidboot.TransportError as e:
             raise flasher.FlashError(str(e)) from e
         self.boot_boards = [i.board for i in infos]
-        return [bootloader.ChipInfo(n, self.chip.chip_id, 0, f"자체 {i.version[0]}.{i.version[1]}", i.uid)
+        return [bootloader.ChipInfo(n, self.chip.chip_id, 0, tr("자체 {version}.{version2}", version=i.version[0], version2=i.version[1]), i.uid)
                 for n, i in enumerate(infos)]
 
     def is_this_keyboard(self, chip: bootloader.ChipInfo) -> bool:
@@ -360,14 +358,14 @@ class FirmwareDialog(QDialog):
     def _show_chips(self) -> None:
         self.chip_table.setRowCount(len(self.chips))
         for row, chip in enumerate(self.chips):
-            serial = chip.serial + (" (방금 연결된 키보드)" if self.is_this_keyboard(chip) else "")
+            serial = chip.serial + (tr(" (방금 연결된 키보드)") if self.is_this_keyboard(chip) else "")
             cells = [str(row + 1), chip.part, serial, chip.bootloader or "-"]
             for col, text in enumerate(cells):
                 item = QTableWidgetItem(text)
                 item.setTextAlignment(Qt.AlignCenter)
                 self.chip_table.setItem(row, col, item)
         for chip in self.chips:
-            self._append(f"칩 인식: {chip.part} · ID {chip.serial} · 부트로더 {chip.bootloader or '?'}")
+            self._append(tr("칩 인식: {part} · ID {serial} · 부트로더 {value}", part=chip.part, serial=chip.serial, value=chip.bootloader or '?'))
 
     @property
     def target(self) -> bootloader.ChipInfo | None:
@@ -381,16 +379,16 @@ class FirmwareDialog(QDialog):
         if self.scan_error:
             return self.scan_error
         if not self.chips:
-            return "업데이트 모드인 칩이 없습니다"
+            return tr("업데이트 모드인 칩이 없습니다")
         if len(self.chips) > 1:
-            return f"칩이 {len(self.chips)}개 연결되어 있습니다. 장입할 키보드 하나만 남기세요"
+            return tr("칩이 {len}개 연결되어 있습니다. 장입할 키보드 하나만 남기세요", len=len(self.chips))
         found = self.chips[0]
         if self.chip is None or found.chip_id != self.chip.chip_id:
-            return f"{found.part}는 고른 보드({self.spec.name}, {self.spec.chip_name})의 칩이 아닙니다"
+            return tr("{part}는 고른 보드({name}, {chip_name})의 칩이 아닙니다", part=found.part, name=self.spec.name, chip_name=self.spec.chip_name)
         if not self.window_flash:
-            return f"{self.chip.name}: {self.chip.note}"
+            return f"{self.chip.name}: {tr(self.chip.note)}"
         if self.spec.hidboot and self.boot_boards and not boards.same(self.boot_boards[0], self.spec.name):
-            return f"부트로더가 {boards.display_name(self.boot_boards[0])} 보드라고 알립니다 (고른 보드: {self.spec.name})"
+            return tr("부트로더가 {display_name} 보드라고 알립니다 (고른 보드: {name})", display_name=boards.display_name(self.boot_boards[0]), name=self.spec.name)
         return None
 
     def _chip_message(self) -> tuple[str, str]:
@@ -398,8 +396,8 @@ class FirmwareDialog(QDialog):
         if problem is not None:
             return problem, GREY if not self.chips and not self.scan_error else RED
         if self.is_this_keyboard(self.chips[0]):
-            return "장입할 준비가 되었습니다 (방금 연결되어 있던 키보드)", GREEN
-        return "장입할 준비가 되었습니다", GREEN
+            return tr("장입할 준비가 되었습니다 (방금 연결되어 있던 키보드)"), GREEN
+        return tr("장입할 준비가 되었습니다"), GREEN
 
     # ------------------------------------------------------------ state
     @property
@@ -417,7 +415,7 @@ class FirmwareDialog(QDialog):
         self.scan_btn.setEnabled(not busy)
         # Changing the board mid-flash would swap the file and the target
         self.board_combo.setEnabled(not busy)
-        self.close_btn.setText("취소" if busy else "닫기")
+        self.close_btn.setText(tr("취소") if busy else tr("닫기"))
         self.install_btn.setVisible(wchisp.supports_first_install(self.spec))
         self.install_btn.setEnabled(not busy)
 
@@ -431,24 +429,21 @@ class FirmwareDialog(QDialog):
             return False
         reasons = []
         if not self.identified:
-            reasons.append(f"키보드를 식별하지 못했습니다. 고른 보드: {self.spec.name} ({self.spec.description})")
+            reasons.append(tr("키보드를 식별하지 못했습니다. 고른 보드: {name} ({description})", name=self.spec.name, description=self.spec.description_text))
         elif self.other_board:
-            reasons.append(f"연결되어 있던 키보드는 {boards.display_name(self.keyboard.name)}인데 {self.spec.name}를 골랐습니다")
+            reasons.append(tr("연결되어 있던 키보드는 {display_name}인데 {name}를 골랐습니다", display_name=boards.display_name(self.keyboard.name), name=self.spec.name))
         # Our bootloader path refuses a file for another board (or without an ID)
         # unless forced: a separate, explicit consent below instead of a reason here
         force_needed = bool(self.spec.hidboot and self.hex_warning)
         if self.hex_warning and not force_needed:
-            reasons.append(f"{self.hex_warning}입니다")
+            reasons.append(tr("{hex_warning}입니다", hex_warning=self.hex_warning))
         if reasons and not self.confirm(
-                "펌웨어 확인",
-                "\n".join(reasons) + "\n키보드에 맞지 않으면 키가 동작하지 않을 수 있습니다.\n"
-                f"그래도 장입할까요? (실패해도 {self.spec.enter_boot('면')} 다시 장입할 수 있습니다)"):
+                tr("펌웨어 확인"),
+                "\n".join(reasons) + tr("\n키보드에 맞지 않으면 키가 동작하지 않을 수 있습니다.\n그래도 장입할까요? (실패해도 {enter_boot} 다시 장입할 수 있습니다)", enter_boot=self.spec.enter_boot("면"))):
             return False
         if force_needed and not self.confirm_force(
-                f"{self.hex_warning}입니다. {self.spec.name} 부트로더는 이 파일을 받지 않습니다.\n"
-                "시험 펌웨어처럼 일부러 쓰는 경우에만 강제로 장입하세요. "
-                "맞지 않으면 키가 동작하지 않을 수 있습니다\n"
-                f"(그래도 {self.spec.enter_boot('면')} 다시 장입할 수 있습니다)."):
+                tr("{hex_warning}입니다. {name} 부트로더는 이 파일을 받지 않습니다.\n시험 펌웨어처럼 일부러 쓰는 경우에만 강제로 장입하세요. "
+                   "맞지 않으면 키가 동작하지 않을 수 있습니다\n(그래도 {enter_boot} 다시 장입할 수 있습니다).", hex_warning=self.hex_warning, name=self.spec.name, enter_boot=self.spec.enter_boot("면"))):
             return False
         if self.spec.hidboot:
             return self._start_hidboot(force=force_needed)
@@ -456,7 +451,7 @@ class FirmwareDialog(QDialog):
             command = self._command_fn(Path(self.path_edit.text()))
         except flasher.FlashError as e:
             self._append(f"✖ {e}")
-            self.stage_label.setText("업로드 프로그램을 찾을 수 없습니다")
+            self.stage_label.setText(tr("업로드 프로그램을 찾을 수 없습니다"))
             return False
         chip = self.target
         self.scan_timer.stop()
@@ -464,8 +459,8 @@ class FirmwareDialog(QDialog):
         self.succeeded = False
         self.bar.setValue(0)
         self.stage_label.setStyleSheet("font-weight: bold;")
-        self._append(f"장입 시작: {chip.part} · ID {chip.serial} ← {Path(self.path_edit.text()).name}")
-        self.stage_label.setText(flasher.STAGE_TEXT_KO[flasher.STAGE_WAITING])
+        self._append(tr("장입 시작: {part} · ID {serial} ← {name}", part=chip.part, serial=chip.serial, name=Path(self.path_edit.text()).name))
+        self.stage_label.setText(tr(flasher.STAGE_TEXT_KO[flasher.STAGE_WAITING]))
 
         self.process = QProcess(self)
         self.process.setProcessChannelMode(QProcess.MergedChannels)
@@ -486,8 +481,8 @@ class FirmwareDialog(QDialog):
         self.hid_busy = True
         self.bar.setValue(0)
         self.stage_label.setStyleSheet("font-weight: bold;")
-        self._append(f"장입 시작: {chip.part} · ID {chip.serial} ← {path.name}")
-        self.stage_label.setText(flasher.STAGE_TEXT_KO[flasher.STAGE_WRITING])
+        self._append(tr("장입 시작: {part} · ID {serial} ← {name}", part=chip.part, serial=chip.serial, name=path.name))
+        self.stage_label.setText(tr(flasher.STAGE_TEXT_KO[flasher.STAGE_WRITING]))
         self._refresh()
 
         def progress(done: int, total: int) -> None:
@@ -499,14 +494,13 @@ class FirmwareDialog(QDialog):
             self._hid_flash_fn(image, progress, force=force)
         except (hidboot.BootError, hidboot.TransportError, OSError) as e:
             self._append(f"✖ {e}")
-            self.stage_label.setText(f"✖ 실패: {e}. {self.spec.power_off} {self.spec.enter_boot('고')} 다시 시도하세요 "
-                                     "(앱이 지워졌어도 업데이트 모드로 들어갑니다)")
+            self.stage_label.setText(tr("✖ 실패: {e}. {power_off} {enter_boot} 다시 시도하세요 (앱이 지워졌어도 업데이트 모드로 들어갑니다)", e=e, power_off=self.spec.power_off, enter_boot=self.spec.enter_boot("고")))
             self.stage_label.setStyleSheet(f"font-weight: bold; color: {RED};")
         else:
             self.succeeded = True
             self.bar.setValue(100)
-            self._append(f"검증 완료 ({len(image)}바이트), 새 펌웨어를 시작합니다")
-            self.stage_label.setText(f"✔ 장입 완료 ({len(image)}바이트). 키보드가 새 펌웨어로 다시 시작합니다")
+            self._append(tr("검증 완료 ({len}바이트), 새 펌웨어를 시작합니다", len=len(image)))
+            self.stage_label.setText(tr("✔ 장입 완료 ({len}바이트). 키보드가 새 펌웨어로 다시 시작합니다", len=len(image)))
             self.stage_label.setStyleSheet(f"font-weight: bold; color: {GREEN};")
         finally:
             self.hid_busy = False
@@ -528,11 +522,11 @@ class FirmwareDialog(QDialog):
 
     def _show_progress(self) -> None:
         prog = self.progress
-        text = flasher.STAGE_TEXT_KO[prog.stage]
+        text = tr(flasher.STAGE_TEXT_KO[prog.stage])
         if prog.chip:
             text += f" · {prog.chip}"
         if prog.bootloader:
-            text += f" (부트로더 {prog.bootloader})"
+            text += tr(" (부트로더 {bootloader})", bootloader=prog.bootloader)
         self.stage_label.setText(text)
         self.bar.setValue(prog.percent)
 
@@ -541,16 +535,15 @@ class FirmwareDialog(QDialog):
         self._show_progress()
         self.succeeded = code == 0 and self.progress.succeeded
         if self.succeeded:
-            self.stage_label.setText(f"✔ 장입 완료 ({self.progress.written}바이트). 키보드가 새 펌웨어로 다시 시작합니다")
+            self.stage_label.setText(tr("✔ 장입 완료 ({written}바이트). 키보드가 새 펌웨어로 다시 시작합니다", written=self.progress.written))
             self.stage_label.setStyleSheet(f"font-weight: bold; color: {GREEN};")
         else:
             if self.progress.stage == flasher.STAGE_WAITING:
-                reason = (f"{flasher.WAIT_SECONDS}초 안에 칩을 찾지 못했습니다. "
-                          f"{self.boot_hint} 다시 {self.spec.power_on('고')}, 칩이 목록에 나타나면 [장입]을 다시 누르세요")
+                reason = (tr("{WAIT_SECONDS}초 안에 칩을 찾지 못했습니다. {boot_hint} 다시 {power_on}, 칩이 목록에 나타나면 [장입]을 "
+                             "다시 누르세요", WAIT_SECONDS=flasher.WAIT_SECONDS, boot_hint=self.boot_hint, power_on=self.spec.power_on("고")))
             else:
-                reason = (f"장입이 끝나지 않았습니다. {self.spec.power_off} {self.spec.enter_boot('고')} 다시 시도하세요 "
-                          "(업데이트 모드는 그대로 들어갈 수 있습니다)")
-            self.stage_label.setText(f"✖ 실패 (종료 코드 {code}). {reason}")
+                reason = (tr("장입이 끝나지 않았습니다. {power_off} {enter_boot} 다시 시도하세요 (업데이트 모드는 그대로 들어갈 수 있습니다)", power_off=self.spec.power_off, enter_boot=self.spec.enter_boot("고")))
+            self.stage_label.setText(tr("✖ 실패 (종료 코드 {code}). {reason}", code=code, reason=reason))
             self.stage_label.setStyleSheet(f"font-weight: bold; color: {RED};")
         self.scan()
         self.scan_timer.start()
@@ -558,7 +551,7 @@ class FirmwareDialog(QDialog):
 
     def _on_error(self, error) -> None:
         if error == QProcess.FailedToStart:
-            self.stage_label.setText("✖ 업로드 프로그램을 실행할 수 없습니다")
+            self.stage_label.setText(tr("✖ 업로드 프로그램을 실행할 수 없습니다"))
             self.stage_label.setStyleSheet(f"font-weight: bold; color: {RED};")
             self.scan_timer.start()
             self._refresh()
@@ -581,7 +574,7 @@ class FirmwareDialog(QDialog):
             self.scan()
             self.scan_timer.start()
         if dialog.succeeded:
-            self._append(f"처음 설치 완료: {dialog.message}")
+            self._append(tr("처음 설치 완료: {message}", message=dialog.message))
         return dialog.succeeded
 
     # ------------------------------------------------------------ closing
@@ -591,7 +584,7 @@ class FirmwareDialog(QDialog):
         if self.running:
             self.process.kill()
             self.process.waitForFinished(2000)
-            self._append("사용자가 취소했습니다")
+            self._append(tr("사용자가 취소했습니다"))
             return
         self.scan_timer.stop()
         self.accept() if self.succeeded else self.reject()

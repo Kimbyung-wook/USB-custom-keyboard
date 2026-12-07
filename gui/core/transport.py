@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from collections import deque
 
 from . import protocol as p
+from .i18n import tr
 
 # Mock lock states (firmware lock.h)
 LOCK_OPEN, LOCK_LOCKED, LOCK_BLOCKED = 0, 1, 2
@@ -39,7 +40,7 @@ def _hid():
     try:
         import hid  # provided by the "hidapi" pip package
     except ImportError as e:
-        raise TransportError("hidapi 모듈을 불러올 수 없습니다 (uv sync)") from e
+        raise TransportError(tr("hidapi 모듈을 불러올 수 없습니다 (uv sync)")) from e
     return hid
 
 
@@ -51,7 +52,7 @@ class HidTransport(Transport):
         try:
             self._dev.open_path(path)
         except (OSError, IOError) as e:
-            raise TransportError(f"장치를 열 수 없습니다: {e}") from e
+            raise TransportError(tr("장치를 열 수 없습니다: {e}", e=e)) from e
 
     @staticmethod
     def find_paths() -> list[bytes]:
@@ -64,7 +65,7 @@ class HidTransport(Transport):
     def open_first(cls) -> "HidTransport":
         paths = cls.find_paths()
         if not paths:
-            raise TransportError("키보드를 찾을 수 없습니다. USB 연결을 확인하세요")
+            raise TransportError(tr("키보드를 찾을 수 없습니다. USB 연결을 확인하세요"))
         return cls(paths[0])
 
     def write(self, report: bytes) -> None:
@@ -72,15 +73,15 @@ class HidTransport(Transport):
         try:
             n = self._dev.write(b"\x00" + bytes(report))
         except (OSError, IOError, ValueError) as e:
-            raise TransportError(f"장치에 쓰기 실패: {e}") from e
+            raise TransportError(tr("장치에 쓰기 실패: {e}", e=e)) from e
         if n < 0:
-            raise TransportError("장치에 쓰기 실패 (연결이 끊겼을 수 있습니다)")
+            raise TransportError(tr("장치에 쓰기 실패 (연결이 끊겼을 수 있습니다)"))
 
     def read(self, timeout_ms: int) -> bytes | None:
         try:
             data = self._dev.read(p.REPORT_SIZE, timeout_ms)
         except (OSError, IOError, ValueError) as e:
-            raise TransportError(f"장치에서 읽기 실패: {e}") from e
+            raise TransportError(tr("장치에서 읽기 실패: {e}", e=e)) from e
         return bytes(data) if data else None
 
     def close(self) -> None:
@@ -165,7 +166,7 @@ class MockDevice(Transport):
     # Transport API -----------------------------------------------------
     def write(self, report: bytes) -> None:
         if not self.connected:
-            raise TransportError("장치 연결이 끊겼습니다")
+            raise TransportError(tr("장치 연결이 끊겼습니다"))
         req = p.decode_request(bytes(report))
         self.requests.append(req)
         resp = self._handle(req)
@@ -178,7 +179,7 @@ class MockDevice(Transport):
         if self._out:
             return self._out.popleft()
         if not self.connected:
-            raise TransportError("장치 연결이 끊겼습니다")
+            raise TransportError(tr("장치 연결이 끊겼습니다"))
         return None  # behaves like a timeout, without actually waiting
 
     def close(self) -> None:
@@ -186,7 +187,7 @@ class MockDevice(Transport):
 
     @property
     def description(self) -> str:
-        return "모의 장치"
+        return tr("모의 장치")
 
     def reconnect(self) -> None:
         """Simulate re-plugging the keyboard (e.g. after BOOT)."""

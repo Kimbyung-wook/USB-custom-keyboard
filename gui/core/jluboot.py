@@ -53,6 +53,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
+from .i18n import N_, tr
 
 Progress = Callable[[int, int], None]
 
@@ -135,8 +136,8 @@ class Win32Scsi(ScsiDevice):
         if h in (None, w.HANDLE(-1).value):
             err = ctypes.get_last_error()
             if err == 5:  # ERROR_ACCESS_DENIED
-                raise AdminRequired(f"{path}: 접근 거부. 관리자 권한으로 실행해야 합니다")
-            raise ScsiError(f"{path}: 열 수 없습니다 ({ctypes.FormatError(err)})")
+                raise AdminRequired(tr("{path}: 접근 거부. 관리자 권한으로 실행해야 합니다", path=path))
+            raise ScsiError(tr("{path}: 열 수 없습니다 ({FormatError})", path=path, FormatError=ctypes.FormatError(err)))
         self._h = h
 
         class SPTD(ctypes.Structure):
@@ -178,9 +179,9 @@ class Win32Scsi(ScsiDevice):
                                        ct.byref(s), ct.sizeof(s), ct.byref(s), ct.sizeof(s),
                                        ct.byref(got), None)
         if not ok:
-            raise ScsiError(f"SCSI 전송 실패: {ct.FormatError(ct.get_last_error())}")
+            raise ScsiError(tr("SCSI 전송 실패: {FormatError}", FormatError=ct.FormatError(ct.get_last_error())))
         if d.ScsiStatus:
-            raise ScsiError(f"SCSI 상태 0x{d.ScsiStatus:02X} (명령 {cdb[:2].hex()})")
+            raise ScsiError(tr("SCSI 상태 0x{ScsiStatus:02X} (명령 {hex})", ScsiStatus=d.ScsiStatus, hex=cdb[:2].hex()))
         return buf.raw[:data_in] if data_in else b""
 
     def close(self) -> None:
@@ -252,7 +253,7 @@ def find_uboot(paths: Iterable[str] | None = None,
         if q.product.startswith("UBOOT") and not any(f.inquiry == q for f in found):
             found.append(Found(path, q))
     if not found and denied:
-        raise AdminRequired("UBOOT 장치를 열려면 관리자 권한이 필요합니다. 프로그램을 관리자로 다시 실행하세요")
+        raise AdminRequired(tr("UBOOT 장치를 열려면 관리자 권한이 필요합니다. 프로그램을 관리자로 다시 실행하세요"))
     return found
 
 
@@ -263,8 +264,8 @@ def wait_uboot(seconds: float = 20.0, poll_s: float = 0.5, **kw) -> Found:
         if found:
             return found[0]
         if time.monotonic() >= end:
-            raise UbootError(f"UBOOT 장치가 {seconds:.0f}초 안에 나타나지 않았습니다. "
-                             "진입 방법, 케이블·포트(USB 2.0 허브 권장), 관리자 권한을 확인하세요")
+            raise UbootError(tr("UBOOT 장치가 {seconds:.0f}초 안에 나타나지 않았습니다. 진입 방법, 케이블·포트(USB 2.0 허브 권장), 관리자 "
+                                "권한을 확인하세요", seconds=seconds))
         time.sleep(poll_s)
 
 
@@ -319,7 +320,7 @@ def config_block(entries: dict[str, str]) -> bytes:
     body = b"".join(bytes([len(v)]) + k.encode() + b"\x00" + v.encode() for k, v in entries.items())
     block = CONFIG_MARK.ljust(CONFIG_ENTRIES_AT, b"\x00") + body + b"\x00"
     if len(block) > CONFIG_SIZE:
-        raise ValueError("설정 블록이 64바이트를 넘습니다")
+        raise ValueError(tr("설정 블록이 64바이트를 넘습니다"))
     return block.ljust(CONFIG_SIZE, b"\x00")
 
 
@@ -343,14 +344,14 @@ UNCHECKED = {
 }
 # The loader resets the chip when no command comes for about 3 s
 LOADER_IDLE_S = 2.5
-LOADER_IDLE_TEXT = ("로더가 3초 넘게 명령을 받지 않아 칩이 다시 시작했을 수 있습니다. "
-                    "[UBOOT로 전환]부터 다시 하세요")
+LOADER_IDLE_TEXT = (N_("로더가 3초 넘게 명령을 받지 않아 칩이 다시 시작했을 수 있습니다. "
+                    "[UBOOT로 전환]부터 다시 하세요"))
 DEFAULT_SDK = r"C:\Users\user\tools\sdk\fw-AC63_BT_SDK"
 
 
 def loader_path(chip: str, sdk: str | None = None) -> Path:
     if chip not in LOADERS:
-        raise UbootError(f"지원하지 않는 칩입니다 ({chip.upper()})")
+        raise UbootError(tr("지원하지 않는 칩입니다 ({upper})", upper=chip.upper()))
     return Path(sdk or os.environ.get("MK_JL_SDK") or DEFAULT_SDK) / LOADERS[chip][0]
 
 
@@ -397,12 +398,12 @@ class Uboot:
         answer and anything after it may have reset for being idle."""
         if self.loader_running:
             if cmd in NO_HANDLER.get(self.q.chip, ()):
-                raise UbootError(f"이 칩의 로더에 없는 명령입니다 ({cmd:04X}): 보내면 칩이 다시 시작합니다")
+                raise UbootError(tr("이 칩의 로더에 없는 명령입니다 ({cmd:04X}): 보내면 칩이 다시 시작합니다", cmd=cmd))
             if cmd in FORBIDDEN.get(self.q.chip, ()):
-                raise UbootError(f"이 보드에서 쓰지 않는 명령입니다 ({cmd:04X}): 블루투스 정보(BTIF)까지 지웁니다")
+                raise UbootError(tr("이 보드에서 쓰지 않는 명령입니다 ({cmd:04X}): 블루투스 정보(BTIF)까지 지웁니다", cmd=cmd))
             if self.clock() - self._last > LOADER_IDLE_S:
                 self.loader_running = False
-                raise UbootError(LOADER_IDLE_TEXT)
+                raise UbootError(tr(LOADER_IDLE_TEXT))
         try:
             return self.dev.execute(c, data_out=data_out, data_in=data_in)
         finally:
@@ -411,7 +412,7 @@ class Uboot:
     def _exec(self, cmd: int, args: bytes = b"") -> bytes:
         r = self._send(cmd, cdb(cmd, args), data_in=16)
         if int.from_bytes(r[:2], "big") != cmd:
-            raise UbootError(f"UBOOT 응답이 명령과 다릅니다 ({cmd:04X} → {r[:2].hex()})")
+            raise UbootError(tr("UBOOT 응답이 명령과 다릅니다 ({cmd:04X} → {hex})", cmd=cmd, hex=r[:2].hex()))
         return r[2:]
 
     def _out(self, cmd: int, args: bytes, data: bytes) -> None:
@@ -433,7 +434,7 @@ class Uboot:
 
     def _need_loader(self) -> None:
         if not self.loader_running:
-            raise UbootError("플래시 명령 전에 로더를 실행해야 합니다")
+            raise UbootError(tr("플래시 명령 전에 로더를 실행해야 합니다"))
 
     # ----- memory (ROM and loader)
     def mem_write(self, addr: int, data: bytes) -> None:
@@ -452,7 +453,7 @@ class Uboot:
         data = mengli_cipher(config_block(entries))
         self.mem_write(CONFIG_ADDR, data)
         if self.mem_read(CONFIG_ADDR, len(data)) != data:
-            raise UbootError("로더 설정 블록을 다시 읽은 값이 다릅니다")
+            raise UbootError(tr("로더 설정 블록을 다시 읽은 값이 다릅니다"))
 
     def run_loader(self, blob: bytes, addr: int, arg: int, block: int = LOADER_BLOCK,
                    config: dict[str, str] | None = None) -> None:
@@ -485,7 +486,7 @@ class Uboot:
             try:
                 blob = path.read_bytes()
             except OSError as e:
-                raise UbootError(f"로더 파일을 읽을 수 없습니다: {path} ({e}). MK_JL_SDK를 확인하세요") from e
+                raise UbootError(tr("로더 파일을 읽을 수 없습니다: {path} ({e}). MK_JL_SDK를 확인하세요", path=path, e=e)) from e
         self.run_loader(blob, addr, arg, config=LOADER_CONFIG.get(self.q.chip))
 
     # ----- loader
@@ -551,7 +552,7 @@ def read_flash(u: Uboot, addr: int, n: int, progress: Progress | None = None) ->
         k = min(u.chunk, n - len(out))
         part = u.flash_read(addr + len(out), k)
         if len(part) != k:
-            raise UbootError(f"플래시 읽기가 짧습니다 (0x{addr + len(out):06X}, {len(part)}/{k} B)")
+            raise UbootError(tr("플래시 읽기가 짧습니다 (0x{value:06X}, {len}/{k} B)", value=addr + len(out), len=len(part), k=k))
         out += part
         if progress:
             progress(len(out), n)
@@ -568,14 +569,14 @@ class Backup:
 def backup(u: Uboot, size: int, progress: Progress | None = None) -> Backup:
     """The whole flash read twice; both reads must match."""
     if size <= 0:
-        raise UbootError("플래시 용량을 알 수 없습니다 (JEDEC ID). 백업할 크기를 정하세요")
+        raise UbootError(tr("플래시 용량을 알 수 없습니다 (JEDEC ID). 백업할 크기를 정하세요"))
     def half(base: int) -> Progress | None:
         return (lambda d, t: progress(base + d, 2 * t)) if progress else None
     first = read_flash(u, 0, size, half(0))
     second = read_flash(u, 0, size, half(size))
     if first != second:
         bad = next(i for i in range(size) if first[i] != second[i])
-        raise UbootError(f"백업을 두 번 읽은 값이 다릅니다 (0x{bad:06X}부터). 케이블·허브를 확인하고 다시 하세요")
+        raise UbootError(tr("백업을 두 번 읽은 값이 다릅니다 (0x{bad:06X}부터). 케이블·허브를 확인하고 다시 하세요", bad=bad))
     return Backup(first, hashlib.sha256(first).hexdigest())
 
 
@@ -606,7 +607,7 @@ def write_image(u: Uboot, addr: int, data: bytes, progress: Progress | None = No
                 verify: bool = True) -> None:
     """Erase, write in the loader's chunk size, then read everything back."""
     if addr % SECTOR:
-        raise UbootError(f"쓰기 주소는 4 KiB 단위여야 합니다 (0x{addr:X})")
+        raise UbootError(tr("쓰기 주소는 4 KiB 단위여야 합니다 (0x{addr:X})", addr=addr))
     steps = len(data) * (2 if verify else 1)
     for a, size in erase_ranges(addr, len(data)):
         (u.erase_block if size == BLOCK else u.erase_sector)(a)
@@ -622,7 +623,7 @@ def write_image(u: Uboot, addr: int, data: bytes, progress: Progress | None = No
                           (lambda d, t: progress(len(data) + d, steps)) if progress else None)
         if back != data:
             bad = next(i for i in range(len(data)) if back[i] != data[i])
-            raise UbootError(f"확인 읽기가 다릅니다 (0x{addr + bad:06X}). 다시 쓰세요 (UBOOT는 ROM이라 다시 들어갈 수 있습니다)")
+            raise UbootError(tr("확인 읽기가 다릅니다 (0x{value:06X}). 다시 쓰세요 (UBOOT는 ROM이라 다시 들어갈 수 있습니다)", value=addr + bad))
 
 
 @dataclass(frozen=True)
@@ -648,13 +649,13 @@ def write_planned(u: Uboot, plan: WritePlan, data: bytes, progress: Progress | N
     """Erase [0, erase_end) in blocks, write from 0 in pieces with a CRC per
     piece, then read everything back."""
     if len(data) > plan.erase_end:
-        raise UbootError(f"이미지({len(data)}바이트)가 쓰기 영역(0x{plan.erase_end:X} = {plan.erase_end}바이트)보다 큽니다")
+        raise UbootError(tr("이미지({len}바이트)가 쓰기 영역(0x{erase_end:X} = {erase_end}바이트)보다 큽니다", len=len(data), erase_end=plan.erase_end))
     if plan.erase_end % BLOCK:
-        raise UbootError(f"지우기 영역은 64 KiB 단위여야 합니다 (0x{plan.erase_end:X})")
+        raise UbootError(tr("지우기 영역은 64 KiB 단위여야 합니다 (0x{erase_end:X})", erase_end=plan.erase_end))
     piece = min(plan.piece, u.chunk)
     piece -= piece % SECTOR
     if piece <= 0:
-        raise UbootError(f"로더 버퍼({u.chunk} B)가 4 KiB보다 작아 쓸 수 없습니다")
+        raise UbootError(tr("로더 버퍼({chunk} B)가 4 KiB보다 작아 쓸 수 없습니다", chunk=u.chunk))
     steps = 2 * len(data)
     for a in range(0, plan.erase_end, BLOCK):
         u.erase_block(a)
@@ -665,15 +666,14 @@ def write_planned(u: Uboot, plan: WritePlan, data: bytes, progress: Progress | N
         if plan.crc_each:
             got = u.flash_crc(off, len(part))
             if got != crc16(part):
-                raise UbootError(f"조각 CRC가 다릅니다 (0x{off:06X}, 칩 {got:04X} / 파일 {crc16(part):04X}). "
-                                 "다시 쓰거나 백업으로 되돌리세요")
+                raise UbootError(tr("조각 CRC가 다릅니다 (0x{off:06X}, 칩 {got:04X} / 파일 {crc16:04X}). 다시 쓰거나 백업으로 되돌리세요", off=off, got=got, crc16=crc16(part)))
         done += len(part)
         if progress:
             progress(done, steps)
     back = read_flash(u, 0, len(data), (lambda d, t: progress(len(data) + d, steps)) if progress else None)
     if back != data:
         bad = next(i for i in range(len(data)) if back[i] != data[i])
-        raise UbootError(f"확인 읽기가 다릅니다 (0x{bad:06X}). 다시 쓰세요 (UBOOT는 ROM이라 다시 들어갈 수 있습니다)")
+        raise UbootError(tr("확인 읽기가 다릅니다 (0x{bad:06X}). 다시 쓰세요 (UBOOT는 ROM이라 다시 들어갈 수 있습니다)", bad=bad))
 
 
 # ---------------------------------------------------------------- entering UBOOT
@@ -682,8 +682,8 @@ def write_planned(u: Uboot, plan: WritePlan, data: bytes, progress: Progress | N
 ENTRY_FACTORY = "factory"   # factory or test firmware: vendor HID report 3 = EF EF
 ENTRY_APP = "app"           # our firmware: protocol BOOT (0x06)
 ENTRY_METHODS = {
-    ENTRY_FACTORY: "공장·시험 펌웨어 (벤더 HID 명령 03 EF EF)",
-    ENTRY_APP: "우리 펌웨어 (BOOT 명령)",
+    ENTRY_FACTORY: N_("공장·시험 펌웨어 (벤더 HID 명령 03 EF EF)"),
+    ENTRY_APP: N_("우리 펌웨어 (BOOT 명령)"),
 }
 FACTORY_VID, FACTORY_PID = 0x514C, 0x8850
 # Firmware that takes 03 EF EF on its vendor HID: the factory one, and our
@@ -712,8 +712,7 @@ def enter_factory(open_path: Callable[[bytes], object] | None = None,
         raise UbootError(str(e)) from e
     if not paths:
         ids = ", ".join(f"{v:04X}:{p_:04X}" for v, p_ in ENTRY_HIDS)
-        raise UbootError(f"공장·시험 펌웨어 키보드({ids})를 찾을 수 없습니다. "
-                         "USB를 꽂고 전원을 켜세요")
+        raise UbootError(tr("공장·시험 펌웨어 키보드({ids})를 찾을 수 없습니다. USB를 꽂고 전원을 켜세요", ids=ids))
     if open_path is None:
         def open_path(path: bytes):
             dev = _hid().device()
@@ -722,18 +721,18 @@ def enter_factory(open_path: Callable[[bytes], object] | None = None,
     try:
         dev = open_path(paths[0])
     except (OSError, IOError) as e:
-        raise UbootError(f"공장 펌웨어 키보드를 열 수 없습니다: {e}") from e
+        raise UbootError(tr("공장 펌웨어 키보드를 열 수 없습니다: {e}", e=e)) from e
     try:
         n = dev.write(FACTORY_ENTER)
     except (OSError, IOError, ValueError) as e:
-        raise UbootError(f"진입 명령을 보내지 못했습니다: {e}") from e
+        raise UbootError(tr("진입 명령을 보내지 못했습니다: {e}", e=e)) from e
     finally:
         try:
             dev.close()
         except Exception:
             pass
     if n is not None and n < 0:
-        raise UbootError("진입 명령을 보내지 못했습니다 (연결이 끊겼을 수 있습니다)")
+        raise UbootError(tr("진입 명령을 보내지 못했습니다 (연결이 끊겼을 수 있습니다)"))
 
 
 def enter_app(client) -> None:
@@ -746,10 +745,10 @@ def enter_uboot(method: str, *, client=None, **factory_kw) -> None:
         enter_factory(**factory_kw)
     elif method == ENTRY_APP:
         if client is None:
-            raise UbootError("우리 펌웨어에 연결되어 있지 않습니다")
+            raise UbootError(tr("우리 펌웨어에 연결되어 있지 않습니다"))
         enter_app(client)
     else:
-        raise UbootError(f"모르는 진입 방법입니다: {method}")
+        raise UbootError(tr("모르는 진입 방법입니다: {method}", method=method))
 
 
 def open_uboot(found: Found, open_fn: Callable[[str], ScsiDevice] = Win32Scsi,
@@ -758,7 +757,7 @@ def open_uboot(found: Found, open_fn: Callable[[str], ScsiDevice] = Win32Scsi,
     u = Uboot(open_fn(found.path), found.inquiry)
     try:
         if u.q.chip not in LOADERS:
-            raise UbootError(f"지원하지 않는 칩입니다 ({u.q.vendor}). 지원: "
+            raise UbootError(tr("지원하지 않는 칩입니다 ({vendor}). 지원: ", vendor=u.q.vendor)
                              + ", ".join(c.upper() for c in LOADERS))
         u.start(sdk, loader)
         return u, u.info()
@@ -771,13 +770,13 @@ def identity_problem(info: ChipInfo, known: str | None) -> str:
     """"" when ``known`` (recorded at the first install) is unset or matches."""
     if not known or known == info.identity:
         return ""
-    return f"다른 기판입니다: 기록 {known}, 지금 {info.identity}. 보드를 확인하세요"
+    return tr("다른 기판입니다: 기록 {known}, 지금 {identity}. 보드를 확인하세요", known=known, identity=info.identity)
 
 
 # ---------------------------------------------------------------- admin rights
 
-ADMIN_TEXT = ("UBOOT 장치(USB 저장장치)에 명령을 보내려면 Windows 관리자 권한이 필요합니다. "
-              "[관리자로 다시 실행]을 누르고 사용자 계정 컨트롤 창에서 [예]를 누르세요")
+ADMIN_TEXT = (N_("UBOOT 장치(USB 저장장치)에 명령을 보내려면 Windows 관리자 권한이 필요합니다. "
+              "[관리자로 다시 실행]을 누르고 사용자 계정 컨트롤 창에서 [예]를 누르세요"))
 
 
 def relaunch_as_admin(argv: list[str] | None = None, shell_execute=None) -> bool:
@@ -804,19 +803,19 @@ def relaunch_as_admin(argv: list[str] | None = None, shell_execute=None) -> bool
 # session, and the RAM loader has not run on the board yet. Until then
 # JlFlasher.write refuses, so nothing is erased.
 WRITE_READY = False
-WRITE_PENDING_TEXT = ("펌웨어 쓰기는 아직 준비 중입니다 (플래시 이미지 형식·로더 확인 중). "
-                      "진입·장치 찾기·백업까지만 할 수 있습니다")
+WRITE_PENDING_TEXT = (N_("펌웨어 쓰기는 아직 준비 중입니다 (플래시 이미지 형식·로더 확인 중). "
+                      "진입·장치 찾기·백업까지만 할 수 있습니다"))
 
 STAGE_IDLE, STAGE_ENTER, STAGE_WAIT, STAGE_OPEN, STAGE_BACKUP, STAGE_WRITE, STAGE_RESTART, STAGE_DONE = range(8)
 STAGE_TEXT = {
-    STAGE_IDLE: "대기",
-    STAGE_ENTER: "UBOOT로 전환 중",
-    STAGE_WAIT: "UBOOT 장치 찾는 중",
-    STAGE_OPEN: "로더 실행·칩 확인 중",
-    STAGE_BACKUP: "백업 중 (두 번 읽어 비교)",
-    STAGE_WRITE: "지우기·쓰기·확인 중",
-    STAGE_RESTART: "새 펌웨어 시작",
-    STAGE_DONE: "완료",
+    STAGE_IDLE: N_("대기"),
+    STAGE_ENTER: N_("UBOOT로 전환 중"),
+    STAGE_WAIT: N_("UBOOT 장치 찾는 중"),
+    STAGE_OPEN: N_("로더 실행·칩 확인 중"),
+    STAGE_BACKUP: N_("백업 중 (두 번 읽어 비교)"),
+    STAGE_WRITE: N_("지우기·쓰기·확인 중"),
+    STAGE_RESTART: N_("새 펌웨어 시작"),
+    STAGE_DONE: N_("완료"),
 }
 
 
@@ -840,7 +839,7 @@ class JlFlasher:
 
     def set_stage(self, stage: int) -> None:
         self.stage = stage
-        self.log(STAGE_TEXT[stage])
+        self.log(tr(STAGE_TEXT[stage]))
 
     def find(self) -> list[Found]:
         return find_uboot(self.paths, open_fn=self.open_fn)
@@ -853,7 +852,7 @@ class JlFlasher:
         self.set_stage(STAGE_WAIT)
         self.found = wait_uboot(self.wait_s, self.poll_s, paths=self.paths, open_fn=self.open_fn)
         q = self.found.inquiry
-        self.log(f"UBOOT 장치: {q.vendor} {q.product} ({self.found.path})")
+        self.log(tr("UBOOT 장치: {vendor} {product} ({path})", vendor=q.vendor, product=q.product, path=self.found.path))
         return self.found
 
     def open(self) -> ChipInfo:
@@ -862,7 +861,7 @@ class JlFlasher:
         self.set_stage(STAGE_OPEN)
         self.uboot, self.info = open_uboot(self.found, self.open_fn, self.sdk, self.loader)
         i = self.info
-        self.log(f"칩 {i.chip} · 플래시 ID {i.flash_id:06X} ({i.flash_size // 1024} KB) · 칩 키 {i.chip_key:04X}")
+        self.log(tr("칩 {chip} · 플래시 ID {flash_id:06X} ({value} KB) · 칩 키 {chip_key:04X}", chip=i.chip, flash_id=i.flash_id, value=i.flash_size // 1024, chip_key=i.chip_key))
         return i
 
     def backup(self, folder: Path, progress: Progress | None = None) -> Path:
@@ -871,22 +870,22 @@ class JlFlasher:
         self.set_stage(STAGE_BACKUP)
         b = backup(self.uboot, self.info.flash_size, progress)
         self.backup_path = save_backup(b, Path(folder), self.info)
-        self.log(f"백업 저장: {self.backup_path} (SHA-256 {b.sha256[:16]}…)")
+        self.log(tr("백업 저장: {backup_path} (SHA-256 {sha256}…)", backup_path=self.backup_path, sha256=b.sha256[:16]))
         return self.backup_path
 
     def write(self, image: bytes, progress: Progress | None = None, addr: int = 0) -> None:
         if not WRITE_READY:
-            raise UbootError(WRITE_PENDING_TEXT)
+            raise UbootError(tr(WRITE_PENDING_TEXT))
         if self.uboot is None:
             self.open()
         if self.info.flash_size and addr + len(image) > self.info.flash_size:
-            raise UbootError(f"이미지({len(image)}바이트)가 플래시({self.info.flash_size}바이트)보다 큽니다")
+            raise UbootError(tr("이미지({len}바이트)가 플래시({flash_size}바이트)보다 큽니다", len=len(image), flash_size=self.info.flash_size))
         self.set_stage(STAGE_WRITE)
         plan = WRITE_PLANS.get(self.info.chip.lower())
         if plan is None:
             write_image(self.uboot, addr, image, progress)
         elif addr:
-            raise UbootError(f"이 보드는 0번지부터만 씁니다 (0x{addr:X})")
+            raise UbootError(tr("이 보드는 0번지부터만 씁니다 (0x{addr:X})", addr=addr))
         else:
             write_planned(self.uboot, plan, image, progress)
 
@@ -897,9 +896,9 @@ class JlFlasher:
             self.open()
         plan = WRITE_PLANS.get(self.info.chip.lower())
         if plan is None:
-            raise UbootError("이 칩은 되돌리기 범위가 정해지지 않았습니다")
+            raise UbootError(tr("이 칩은 되돌리기 범위가 정해지지 않았습니다"))
         if self.info.flash_size and len(data) != self.info.flash_size:
-            raise UbootError(f"백업 크기({len(data)}바이트)가 플래시({self.info.flash_size}바이트)와 다릅니다")
+            raise UbootError(tr("백업 크기({len}바이트)가 플래시({flash_size}바이트)와 다릅니다", len=len(data), flash_size=self.info.flash_size))
         self.write(data[:plan.erase_end], progress)
 
     def restart(self) -> None:
@@ -976,7 +975,7 @@ class FakeUboot(ScsiDevice):
             raise ScsiError("ROM has no such command")
         if self.stuck or cmd in NO_HANDLER.get(self.vendor.lower(), ()):
             self.stuck = True     # no answer: the transfer times out, the chip resets
-            raise ScsiError(f"{cmd:04X}: 응답 없음 (시간 초과)")
+            raise ScsiError(tr("{cmd:04X}: 응답 없음 (시간 초과)", cmd=cmd))
         if cmd == GET_USB_BUFF_SIZE:
             return self._resp(cmd, self.usb_buffer.to_bytes(4, "big"))
         if cmd == READ_ID:

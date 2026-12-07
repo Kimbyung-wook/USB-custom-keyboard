@@ -7,6 +7,7 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 from enum import IntEnum
+from .i18n import N_, tr
 
 VID = 0x1209
 PID = 0xC55D
@@ -65,7 +66,7 @@ BOARD_NAME_LEN = 8
 
 # Actions of one knob, in slot order
 KNOB_ACTIONS = ("CW", "CCW", "PRESS")
-KNOB_ACTIONS_KO = ("시계 방향", "반시계 방향", "누르기")
+KNOB_ACTIONS_KO = (N_("시계 방향"), N_("반시계 방향"), N_("누르기"))
 KNOB_SYMBOLS = ("↻", "↺", "●")
 
 
@@ -88,9 +89,9 @@ class Board:
 
     def __post_init__(self):
         if self.keys < 1 or self.knobs < 0 or self.slot_count > MAX_SLOTS:
-            raise ValueError(f"지원하지 않는 배치입니다 (키 {self.keys}, 노브 {self.knobs})")
+            raise ValueError(tr("지원하지 않는 배치입니다 (키 {keys}, 노브 {knobs})", keys=self.keys, knobs=self.knobs))
         if not 1 <= self.rows <= self.keys:
-            raise ValueError(f"키 배치의 행 수가 올바르지 않습니다 ({self.rows})")
+            raise ValueError(tr("키 배치의 행 수가 올바르지 않습니다 ({rows})", rows=self.rows))
 
     @property
     def slot_count(self) -> int:
@@ -128,9 +129,11 @@ class Board:
         """Korean label: 키 A, 노브 시계 방향 (노브 2 시계 방향 with several knobs)."""
         knob = self.knob_of(slot)
         if knob is None:
-            return f"키 {self.key_name(slot)}"
+            return tr("키 {key_name}", key_name=self.key_name(slot))
         n, action = knob
-        return f"노브{f' {n + 1}' if self.knobs > 1 else ''} {KNOB_ACTIONS_KO[action]}"
+        if self.knobs > 1:
+            return tr("노브 {n} {action}", n=n + 1, action=tr(KNOB_ACTIONS_KO[action]))
+        return tr("노브 {action}", action=tr(KNOB_ACTIONS_KO[action]))
 
     def step_name(self, slot: int) -> str:
         """Lock pattern step: the key letter, or the knob symbol."""
@@ -150,13 +153,13 @@ class Board:
 
     @property
     def summary(self) -> str:
-        knobs = f" + 노브 {self.knobs}" if self.knobs else ""
-        return f"키 {self.keys}{knobs}"
+        knobs = tr(" + 노브 {knobs}", knobs=self.knobs) if self.knobs else ""
+        return tr("키 {keys}{knobs}", keys=self.keys, knobs=knobs)
 
     @property
     def hold_name(self) -> str:
         """What to hold for 2 s to start a pattern entry (firmware input.c)."""
-        return "노브" if self.knobs else "아무 키"
+        return tr("노브") if self.knobs else tr("아무 키")
 
 
 # The keyboard of this project; also assumed for firmware without board info
@@ -176,11 +179,11 @@ def lock_error(lock: list[int], board: Board = DEFAULT_BOARD) -> str | None:
     if not lock:
         return None
     if not board.features & BOARD_FEATURE_LOCK:
-        return "이 보드(펌웨어)는 패턴 암호를 쓸 수 없습니다. 암호를 지우세요"
+        return tr("이 보드(펌웨어)는 패턴 암호를 쓸 수 없습니다. 암호를 지우세요")
     if any(not 0 <= s < board.slot_count for s in lock):
-        return "패턴 암호에 알 수 없는 입력이 있습니다"
+        return tr("패턴 암호에 알 수 없는 입력이 있습니다")
     if not LOCK_MIN_STEPS <= len(lock) <= LOCK_MAX_STEPS:
-        return f"패턴 암호는 {LOCK_MIN_STEPS}~{LOCK_MAX_STEPS}단계여야 합니다 (지금 {len(lock)}단계)"
+        return tr("패턴 암호는 {LOCK_MIN_STEPS}~{LOCK_MAX_STEPS}단계여야 합니다 (지금 {len}단계)", LOCK_MIN_STEPS=LOCK_MIN_STEPS, LOCK_MAX_STEPS=LOCK_MAX_STEPS, len=len(lock))
     return None
 
 
@@ -216,22 +219,22 @@ class Status(IntEnum):
 
 
 STATUS_MESSAGES_KO = {
-    Status.OK: "성공",
-    Status.BAD_CMD: "장치가 알 수 없는 명령입니다",
-    Status.BAD_ARG: "인수 범위 오류입니다 (오프셋/길이/슬롯 번호)",
-    Status.BAD_CRC: "CRC가 일치하지 않습니다 (전송 중 데이터 손상)",
-    Status.TOO_BIG: "저장 용량을 초과했습니다",
-    Status.FLASH_ERR: "장치의 Flash 지우기/쓰기에 실패했습니다",
-    Status.BUSY: "장치가 문자열을 출력하는 중입니다. 잠시 후 다시 시도하세요",
-    Status.LOCKED: "장치가 잠겨 있습니다. 키보드에서 노브(노브 없는 보드는 아무 키)를 2초 누른 뒤 패턴 암호를 입력하세요",
+    Status.OK: N_("성공"),
+    Status.BAD_CMD: N_("장치가 알 수 없는 명령입니다"),
+    Status.BAD_ARG: N_("인수 범위 오류입니다 (오프셋/길이/슬롯 번호)"),
+    Status.BAD_CRC: N_("CRC가 일치하지 않습니다 (전송 중 데이터 손상)"),
+    Status.TOO_BIG: N_("저장 용량을 초과했습니다"),
+    Status.FLASH_ERR: N_("장치의 Flash 지우기/쓰기에 실패했습니다"),
+    Status.BUSY: N_("장치가 문자열을 출력하는 중입니다. 잠시 후 다시 시도하세요"),
+    Status.LOCKED: N_("장치가 잠겨 있습니다. 키보드에서 노브(노브 없는 보드는 아무 키)를 2초 누른 뒤 패턴 암호를 입력하세요"),
 }
 
 
 def status_message(code: int) -> str:
     try:
-        return STATUS_MESSAGES_KO[Status(code)]
+        return tr(STATUS_MESSAGES_KO[Status(code)])
     except ValueError:
-        return f"알 수 없는 상태 코드 ({code})"
+        return tr("알 수 없는 상태 코드 ({code})", code=code)
 
 
 # ---------------------------------------------------------------- CRC16
@@ -352,9 +355,9 @@ class HelloInfo:
     def fw_text(self) -> str:
         """Version and build date for display."""
         if not self.supports_lock:
-            return f"펌웨어 v{self.fw_version}"
+            return tr("펌웨어 v{fw_version}", fw_version=self.fw_version)
         date = self.build_date
-        return f"펌웨어 v{self.fw_version} (빌드 {date})" if date else f"펌웨어 v{self.fw_version} (빌드 날짜 없음)"
+        return tr("펌웨어 v{fw_version} (빌드 {date})", fw_version=self.fw_version, date=date) if date else tr("펌웨어 v{fw_version} (빌드 날짜 없음)", fw_version=self.fw_version)
 
     @property
     def supports_lock(self) -> bool:
@@ -398,8 +401,8 @@ class HelloInfo:
         if self.supports_autolock:
             return ""
         if (self.fw_major, self.fw_minor, self.fw_patch) >= (1, 4, 0):
-            return "이 보드는 자동 잠금을 지원하지 않습니다"
-        return "이 펌웨어는 자동 잠금을 지원하지 않습니다 (펌웨어 1.4.0 이상 필요)"
+            return tr("이 보드는 자동 잠금을 지원하지 않습니다")
+        return tr("이 펌웨어는 자동 잠금을 지원하지 않습니다 (펌웨어 1.4.0 이상 필요)")
 
 
 # BATTERY result (bytes 3..13, firmware src/core/battery.h) -------------------
@@ -449,38 +452,45 @@ class Battery:
         """One line for the window, e.g. "배터리 80%", "충전 중 · 연결 전 62% (5분 전)"."""
         if self.on_usb:
             if self.has_rest:
-                return f"🔌 충전 중 · 연결 전 {self.rest_percent}% ({usb_time_text(self.usb_seconds)})"
+                return tr("🔌 충전 중 · 연결 전 {rest_percent}% ({usb_time_text})", rest_percent=self.rest_percent, usb_time_text=usb_time_text(self.usb_seconds))
             if self.has_reading:
-                return f"🔌 충전 중 (약 {self.percent}%, 참고값)"
-            return "🔌 충전 중"
+                return tr("🔌 충전 중 (약 {percent}%, 참고값)", percent=self.percent)
+            return tr("🔌 충전 중")
         if not self.has_reading:
-            return "🔋 배터리 측정 중"
+            return tr("🔋 배터리 측정 중")
         if self.level == "critical":
-            return f"🪫 배터리 {self.percent}% - 매우 낮음, 충전하세요"
+            return tr("🪫 배터리 {percent}% - 매우 낮음, 충전하세요", percent=self.percent)
         if self.level == "low":
-            return f"🪫 배터리 {self.percent}% - 낮음"
-        return f"🔋 배터리 {self.percent}%"
+            return tr("🪫 배터리 {percent}% - 낮음", percent=self.percent)
+        return tr("🔋 배터리 {percent}%", percent=self.percent)
 
     @property
     def detail(self) -> str:
         """Tooltip: the voltages behind the percent."""
         parts = []
         if self.has_reading:
-            parts.append(f"추정 {self.mv} mV" + (" (케이블 연결 중이라 높게 나옴)" if self.on_usb else ""))
+            parts.append(tr("추정 {mv} mV", mv=self.mv) + (tr(" (케이블 연결 중이라 높게 나옴)") if self.on_usb else ""))
         if self.has_rest:
-            parts.append(f"케이블 꽂기 전 {self.rest_mv} mV")
+            parts.append(tr("케이블 꽂기 전 {rest_mv} mV", rest_mv=self.rest_mv))
         if self.vdd_mv:
-            parts.append(f"칩 VDD {self.vdd_mv} mV")
+            parts.append(tr("칩 VDD {vdd_mv} mV", vdd_mv=self.vdd_mv))
         return ", ".join(parts)
 
 
 def usb_time_text(seconds: int) -> str:
     """How long ago the cable went in: "방금", "5분 전", "1시간 5분 전"."""
     if seconds < 60:
-        return "방금"
+        return tr("방금")
     minutes = seconds // 60
-    text = f"{minutes // 60}시간 {minutes % 60}분" if minutes >= 60 else f"{minutes}분"
-    return text.replace(" 0분", "") + (" 넘게 전" if seconds >= BATTERY_SECONDS_MAX else " 전")
+    if minutes >= 60:
+        hours, minutes = divmod(minutes, 60)
+        text = (tr("{hours}시간 {minutes}분", hours=hours, minutes=minutes) if minutes
+                else tr("{hours}시간", hours=hours))
+    else:
+        text = tr("{minutes}분", minutes=minutes)
+    if seconds >= BATTERY_SECONDS_MAX:
+        return tr("{time} 넘게 전", time=text)
+    return tr("{time} 전", time=text)
 
 
 def encode_battery_result(b: Battery) -> bytes:
@@ -636,7 +646,7 @@ def decode_nick_blob(data: bytes, board: Board = DEFAULT_BOARD) -> list[str]:
 
 def autolock_error(minutes: int) -> str | None:
     if not 0 <= minutes <= AUTOLOCK_MAX_MINUTES:
-        return f"자동 잠금 시간은 0~{AUTOLOCK_MAX_MINUTES}분이어야 합니다 (지금 {minutes})"
+        return tr("자동 잠금 시간은 0~{AUTOLOCK_MAX_MINUTES}분이어야 합니다 (지금 {minutes})", AUTOLOCK_MAX_MINUTES=AUTOLOCK_MAX_MINUTES, minutes=minutes)
     return None
 
 
@@ -703,12 +713,12 @@ class BlobHeader:
 
 def parse_blob_header(data: bytes) -> BlobHeader:
     if len(data) < BLOB_HEADER_SIZE:
-        raise BlobError("헤더가 너무 짧습니다")
+        raise BlobError(tr("헤더가 너무 짧습니다"))
     if data[0:2] != BLOB_MAGIC:
-        raise BlobError("매직 값(MK)이 없습니다")
+        raise BlobError(tr("매직 값(MK)이 없습니다"))
     version, count, length, crc = struct.unpack_from("<BBHH", data, 2)
     if version != BLOB_VERSION:
-        raise BlobError(f"지원하지 않는 블롭 버전입니다 ({version})")
+        raise BlobError(tr("지원하지 않는 블롭 버전입니다 ({version})", version=version))
     return BlobHeader(version, count, length, crc)
 
 
@@ -718,22 +728,22 @@ def decode_blob(data: bytes, board: Board = DEFAULT_BOARD) -> Config:
         header = parse_blob_header(data)
         payload = data[BLOB_HEADER_SIZE:header.total_len]
         if len(payload) != header.payload_len:
-            raise BlobError("블롭 길이가 헤더와 맞지 않습니다")
+            raise BlobError(tr("블롭 길이가 헤더와 맞지 않습니다"))
         if crc16_ccitt_false(payload) != header.crc:
-            raise BlobError("CRC가 일치하지 않습니다")
+            raise BlobError(tr("CRC가 일치하지 않습니다"))
         raws: list[bytes] = []
         pos = 0
         for _ in range(header.slot_count):
             if pos + 2 > len(payload):
-                raise BlobError("슬롯 데이터가 잘렸습니다")
+                raise BlobError(tr("슬롯 데이터가 잘렸습니다"))
             (n,) = struct.unpack_from("<H", payload, pos)
             pos += 2
             if pos + n > len(payload):
-                raise BlobError("슬롯 데이터가 잘렸습니다")
+                raise BlobError(tr("슬롯 데이터가 잘렸습니다"))
             raws.append(bytes(payload[pos:pos + n]))
             pos += n
         if pos != len(payload):
-            raise BlobError("페이로드 끝에 남는 데이터가 있습니다")
+            raise BlobError(tr("페이로드 끝에 남는 데이터가 있습니다"))
         lock = list(raws[board.lock_slot]) if len(raws) > board.lock_slot else []
         if lock_error(lock, board):
             raise BlobError(lock_error(lock, board))

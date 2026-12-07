@@ -51,6 +51,11 @@ $binaries = foreach ($f in $uploaderFiles) {
     "$src;uploader"
 }
 
+# GUI language packs read by gui/core/i18n.py; absolute source path is safe with --specpath build
+$langDir = Join-Path $root 'gui\lang'
+if (-not (Test-Path $langDir)) { throw "language pack folder missing: $langDir" }
+$binaries += '--add-data', "$langDir;gui\lang"
+
 Push-Location $root
 try {
     & $python -m PyInstaller --noconfirm $mode --windowed --name MacroKeyboardConfig --specpath build `

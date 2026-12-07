@@ -6,6 +6,7 @@ just before running PyInstaller and deletes it afterwards, so only a built exe
 carries a date.
 """
 from __future__ import annotations
+from .i18n import tr
 
 VERSION = "1.7.3"
 
@@ -21,4 +22,4 @@ def build_date() -> str | None:
 
 def version_text() -> str:
     date = build_date()
-    return f"GUI v{VERSION} · 빌드 {date}" if date else f"GUI v{VERSION} · 개발 실행 (빌드 전)"
+    return tr("GUI v{VERSION} · 빌드 {date}", VERSION=VERSION, date=date) if date else tr("GUI v{VERSION} · 개발 실행 (빌드 전)", VERSION=VERSION)

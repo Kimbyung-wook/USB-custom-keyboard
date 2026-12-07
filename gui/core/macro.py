@@ -6,6 +6,7 @@ only needs to validate it and report errors with character positions.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from .i18n import tr
 
 DELAY_MIN = 1
 DELAY_MAX = 10000
@@ -65,20 +66,20 @@ def _parse_braced(content: str, start: int, end: int) -> Token | MacroError:
     for i, ch in enumerate(content):
         if not _is_printable(ch):
             pos = start + 1 + i
-            return MacroError(pos, pos + 1, f"중괄호 안에 허용되지 않는 문자 '{ch}'가 있습니다")
+            return MacroError(pos, pos + 1, tr("중괄호 안에 허용되지 않는 문자 '{ch}'가 있습니다", ch=ch))
     if not content:
-        return err("빈 중괄호 {}는 쓸 수 없습니다. 문자 {를 입력하려면 {{ 를 쓰세요")
+        return err(tr("빈 중괄호 {}는 쓸 수 없습니다. 문자 {를 입력하려면 {{ 를 쓰세요"))
 
     upper = content.upper()
     if upper.startswith("DELAY"):
         if not upper.startswith("DELAY:"):
-            return err("DELAY는 {DELAY:밀리초} 형식으로 씁니다 (예: {DELAY:100})")
+            return err(tr("DELAY는 {DELAY:밀리초} 형식으로 씁니다 (예: {DELAY:100})"))
         num = content[6:]
         if not num.isdigit():
-            return err(f"DELAY 값 '{num}'이(가) 숫자가 아닙니다")
+            return err(tr("DELAY 값 '{num}'이(가) 숫자가 아닙니다", num=num))
         ms = int(num)
         if not DELAY_MIN <= ms <= DELAY_MAX:
-            return err(f"DELAY 값은 {DELAY_MIN}~{DELAY_MAX} 사이여야 합니다 (현재 {ms})")
+            return err(tr("DELAY 값은 {DELAY_MIN}~{DELAY_MAX} 사이여야 합니다 (현재 {ms})", DELAY_MIN=DELAY_MIN, DELAY_MAX=DELAY_MAX, ms=ms))
         return Token("delay", str(ms), start, end)
 
     if "+" in content and content != "+":
@@ -89,15 +90,15 @@ def _parse_braced(content: str, start: int, end: int) -> Token | MacroError:
             *mods, key = content.split("+")
         for m in mods:
             if not m:
-                return err("수식키 이름이 비어 있습니다 (예: {CTRL+C})")
+                return err(tr("수식키 이름이 비어 있습니다 (예: {CTRL+C})"))
             if m.upper() not in MODIFIERS:
-                return err(f"알 수 없는 수식키 '{m}' (사용 가능: {', '.join(MODIFIERS)})")
+                return err(tr("알 수 없는 수식키 '{m}' (사용 가능: {join})", m=m, join=', '.join(MODIFIERS)))
         if not key:
-            return err("조합키 뒤에 누를 키가 없습니다 (예: {CTRL+C})")
+            return err(tr("조합키 뒤에 누를 키가 없습니다 (예: {CTRL+C})"))
         if key.upper() in MODIFIERS:
-            return err(f"'{key}'는 수식키입니다. 마지막에는 일반 키를 써야 합니다 (예: {{CTRL+SHIFT+ESC}})")
+            return err(tr("'{key}'는 수식키입니다. 마지막에는 일반 키를 써야 합니다 (예: {{CTRL+SHIFT+ESC}})", key=key))
         if len(key) != 1 and key.upper() not in KEY_NAMES:
-            return err(f"알 수 없는 키 이름 '{key}'")
+            return err(tr("알 수 없는 키 이름 '{key}'", key=key))
         if len(key) == 1:
             key_text = key.upper() if key.isalpha() else key
         else:
@@ -107,8 +108,8 @@ def _parse_braced(content: str, start: int, end: int) -> Token | MacroError:
     if upper in KEY_NAMES:
         return Token("key", upper, start, end)
     if upper in MODIFIERS:
-        return err(f"수식키 '{content}'만 단독으로 쓸 수 없습니다 (예: {{{upper}+C}})")
-    return err(f"알 수 없는 키 이름 '{content}'")
+        return err(tr("수식키 '{content}'만 단독으로 쓸 수 없습니다 (예: {{{upper}+C}})", content=content, upper=upper))
+    return err(tr("알 수 없는 키 이름 '{content}'", content=content))
 
 
 def parse(text: str) -> ParseResult:
@@ -126,7 +127,7 @@ def parse(text: str) -> ParseResult:
             while j < n and text[j] not in "{}\n":
                 j += 1
             if j >= n or text[j] != "}":
-                result.errors.append(MacroError(i, j, "닫히지 않은 중괄호 { 입니다. 문자 {를 입력하려면 {{ 를 쓰세요"))
+                result.errors.append(MacroError(i, j, tr("닫히지 않은 중괄호 { 입니다. 문자 {를 입력하려면 {{ 를 쓰세요")))
                 i = j
                 continue
             item = _parse_braced(text[i + 1:j], i, j + 1)
@@ -137,7 +138,7 @@ def parse(text: str) -> ParseResult:
                 result.tokens.append(Token("char", "}", i, i + 2))
                 i += 2
             else:
-                result.errors.append(MacroError(i, i + 1, "짝이 없는 } 입니다. 문자 }를 입력하려면 }} 를 쓰세요"))
+                result.errors.append(MacroError(i, i + 1, tr("짝이 없는 } 입니다. 문자 }를 입력하려면 }} 를 쓰세요")))
                 i += 1
         elif ch == "\n":
             result.tokens.append(Token("key", "ENTER", i, i + 1))
@@ -152,9 +153,9 @@ def parse(text: str) -> ParseResult:
                 j += 1
             bad = text[i:j]
             if all(ord(c) < 0x80 for c in bad):
-                msg = "제어 문자는 쓸 수 없습니다"
+                msg = tr("제어 문자는 쓸 수 없습니다")
             else:
-                msg = f"ASCII가 아닌 문자 '{bad}'는 쓸 수 없습니다 (한글 등 미지원, 영문 배열 기준)"
+                msg = tr("ASCII가 아닌 문자 '{bad}'는 쓸 수 없습니다 (한글 등 미지원, 영문 배열 기준)", bad=bad)
             result.errors.append(MacroError(i, j, msg))
             i = j
     return result

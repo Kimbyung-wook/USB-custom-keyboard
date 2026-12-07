@@ -42,7 +42,7 @@
 | 경로 | 내용 |
 |---|---|
 | [firmware/macro_keyboard/](../firmware/macro_keyboard/) | 본 펌웨어 (빌드, 업로드, 동작 테스트 방법 포함) |
-| [gui/](../gui/) | PySide6 설정 프로그램. `core/`(장치 논리, Qt 없음), `ui/`(창·위젯) |
+| [gui/](../gui/) | PySide6 설정 프로그램. `core/`(장치 논리, Qt 없음), `ui/`(창·위젯), `lang/`(언어팩, [번역자 안내](../gui/README.md#언어팩-번역자-안내)) |
 | [tests/gui/](../tests/gui/) | GUI pytest 테스트 (`uv run pytest`) |
 | [tests/host/](../tests/host/) | 본 펌웨어의 기능 코드(`src/core`)를 PC(gcc)에서 검사 |
 | [tests/hw/mk6k1n/test_pinmap/](../tests/hw/mk6k1n/test_pinmap/) | MK6K1NL(옛 이름 MK6K1N) 키·노브 핀 확인용 테스트 펌웨어. **새 장치를 구하면 먼저 이걸로 점검** |
@@ -114,6 +114,7 @@ uv run python -m gui --mock
 ### GUI exe 빌드
 
 - 빌드 일자가 exe에 기록됨, 버전은 `gui/core/version.py`
+- 기본 언어팩 4개(`gui/lang`)도 exe에 들어감(`--add-data`). exe 옆 `lang` 폴더·`%APPDATA%\MacroKeyboard\lang\`는 새 언어 추가·덮어쓰기용
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
@@ -123,6 +124,11 @@ powershell -ExecutionPolicy Bypass -File tools\build_gui.ps1
 
 - 저장소 루트에서 `uv run pytest` 한 명령: GUI 테스트, 펌웨어 PC 검사, 교차 검사, 문서 검사([WORKFLOW 5절](WORKFLOW.md#5-검사-관문-커밋-전))
 
+### 언어팩
+
+- 새 언어 추가·번역 확인: `uv run python -m gui.core.lang_keys <코드> [--name 이름] [-o 파일]` ([gui/README 언어팩](../gui/README.md#언어팩-번역자-안내))
+
 ## 4. 이력
 
 - 2026-12-06: README의 "폴더 구조"(문서·폴더·도구 표)와 "빠른 시작"(빌드·업로드·GUI 실행·exe 빌드)을 옮겨 만듦(README 개편). 문서 표에 LOCK·REQUIREMENTS·VERIFY_LOG·DOC_SYNC, 도구 표에 doc_sync·doc_check 추가
+- 2026-12-07: gui/lang 언어팩, 언어팩 도구, exe 빌드에 기본 언어팩 포함

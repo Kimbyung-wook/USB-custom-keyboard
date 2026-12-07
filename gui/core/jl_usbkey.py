@@ -18,6 +18,7 @@ from dataclasses import dataclass
 
 from . import protocol as p
 from .transport import HidTransport, Transport, TransportError
+from .i18n import N_, tr
 
 VID = 0x1209
 PID = 0xC560
@@ -30,7 +31,7 @@ CMD_ENTER = 0x22
 CMD_LINES = 0x23
 
 ST_OK, ST_BAD_CMD, ST_BAD_ARG = 0, 1, 2
-STATUS_TEXT = {ST_BAD_CMD: "알 수 없는 명령", ST_BAD_ARG: "인수 오류"}
+STATUS_TEXT = {ST_BAD_CMD: N_("알 수 없는 명령"), ST_BAD_ARG: N_("인수 오류")}
 
 TIMEOUT_MS = 1000
 ENTER_TIMEOUT_MS = 3000     # the adapter's default when 0 is sent
@@ -76,7 +77,7 @@ class Adapter:
         except TransportError as e:
             raise UsbKeyError(str(e)) from e
         if not paths:
-            raise UsbKeyError("진입 어댑터(1209:C560)를 찾을 수 없습니다. 어댑터를 PC에 꽂으세요")
+            raise UsbKeyError(tr("진입 어댑터(1209:C560)를 찾을 수 없습니다. 어댑터를 PC에 꽂으세요"))
         return cls(HidTransport(paths[0]))
 
     def close(self) -> None:
@@ -89,18 +90,18 @@ class Adapter:
         while True:
             left = int((end - time.monotonic()) * 1000)
             if left <= 0:
-                raise UsbKeyError(f"어댑터 응답 없음 (명령 0x{cmd:02X})")
+                raise UsbKeyError(tr("어댑터 응답 없음 (명령 0x{cmd:02X})", cmd=cmd))
             r = self.t.read(left)
             if r and r[0] == cmd | 0x80 and r[1] == self._seq:
                 if r[2] != ST_OK:
-                    raise UsbKeyError(f"어댑터 명령 0x{cmd:02X} 실패: {STATUS_TEXT.get(r[2], r[2])}")
+                    raise UsbKeyError(tr("어댑터 명령 0x{cmd:02X} 실패: {get}", cmd=cmd, get=tr(STATUS_TEXT[r[2]]) if r[2] in STATUS_TEXT else r[2]))
                 return r
 
     def hello(self) -> AdapterInfo:
         r = self.request(CMD_HELLO)
         name = bytes(r[5:21]).split(b"\0")[0].decode("ascii", "replace")
         if name != NAME:
-            raise UsbKeyError(f"진입 어댑터가 아닙니다 ({name!r})")
+            raise UsbKeyError(tr("진입 어댑터가 아닙니다 ({name!r})", name=name))
         return AdapterInfo((r[3], r[4]), name, bytes(r[21:33]), bool(r[33]), bool(r[34]))
 
     def power(self, on: bool) -> None:
@@ -130,9 +131,8 @@ class Adapter:
 
 
 def enter_failed_text(r: EnterResult) -> str:
-    return ("키보드가 응답하지 않았습니다 (키 {0}번, {1} ms). 확인할 것: 키보드 배터리·전원 스위치"
-            "(USB를 꺼도 배터리로 켜져 있으면 안 됨), D+/D- 풀업 4.7 kΩ, 배선, "
-            "키보드 쪽 PC 연결은 따로 둔 포트나 USB 2.0 허브").format(r.keys, r.ms)
+    return (tr("키보드가 응답하지 않았습니다 (키 {0}번, {1} ms). 확인할 것: 키보드 배터리·전원 스위치(USB를 꺼도 배터리로 켜져 "
+               "있으면 안 됨), D+/D- 풀업 4.7 kΩ, 배선, 키보드 쪽 PC 연결은 따로 둔 포트나 USB 2.0 허브")).format(r.keys, r.ms)
 
 
 # ------------------------------------------------------------------ mock

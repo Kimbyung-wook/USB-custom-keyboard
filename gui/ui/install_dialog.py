@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..core import boards, hidboot, wchisp
+from ..core.i18n import N_, tr
 
 RED, GREEN, GREY, ORANGE = "#c62828", "#2e7d32", "#757575", "#e65100"
 
@@ -39,8 +40,8 @@ PREPARE, CHECKING, CONSENT, WRITING_ROM, APP, WRITING_APP, DONE, FAILED = (
     "prepare", "checking", "consent", "writing_rom", "app", "writing_app", "done", "failed")
 WRITING = (WRITING_ROM, WRITING_APP)
 
-WRITE_CANCEL_TEXT = ("쓰는 중에는 취소할 수 없습니다. 중간에 끊으면 칩이 비어 "
-                     "처음 설치를 처음부터 다시 해야 합니다. 끝날 때까지 기다리세요")
+WRITE_CANCEL_TEXT = (N_("쓰는 중에는 취소할 수 없습니다. 중간에 끊으면 칩이 비어 "
+                     "처음 설치를 처음부터 다시 해야 합니다. 끝날 때까지 기다리세요"))
 
 
 class Runner:
@@ -84,7 +85,7 @@ class FirstInstallDialog(QDialog):
         self.settings = settings
         self.spec = spec
         self.ch573 = wchisp.ch573(spec)
-        self.setWindowTitle(f"처음 설치 — {spec.name}")
+        self.setWindowTitle(tr("처음 설치 — {name}", name=spec.name))
         self.resize(640, 600)
         self.runner = runner or Runner(self)
         self._find_exe = find_exe or (lambda: wchisp.find_wchisp(saved=self.saved_exe()))
@@ -108,12 +109,12 @@ class FirstInstallDialog(QDialog):
         grid = QGridLayout()
         self.file_edits: dict[str, QLineEdit] = {}
         self.browse_btns: list[QPushButton] = []
-        names = {"rom": "전체 이미지 (wchisp)" if self.ch573 else "부트로더 (wchisp)",
-                 "app": "앱 (자체 부트로더)"}
+        names = {"rom": tr("전체 이미지 (wchisp)") if self.ch573 else tr("부트로더 (wchisp)"),
+                 "app": tr("앱 (자체 부트로더)")}
         for row, key in enumerate(self.files):
             edit = QLineEdit(str(self.files[key]))
             edit.setReadOnly(True)
-            btn = QPushButton("파일 선택…")
+            btn = QPushButton(tr("파일 선택…"))
             btn.clicked.connect(lambda _=False, k=key: self.browse(k))
             grid.addWidget(QLabel(names[key] + ":"), row, 0)
             grid.addWidget(edit, row, 1)
@@ -126,8 +127,8 @@ class FirstInstallDialog(QDialog):
         # wchisp itself (installed separately, not shipped)
         self.exe_edit = QLineEdit()
         self.exe_edit.setReadOnly(True)
-        self.exe_btn = QPushButton("wchisp 위치 지정…")
-        self.exe_btn.setToolTip(f"wchisp는 따로 설치합니다: {wchisp.RELEASES_URL}")
+        self.exe_btn = QPushButton(tr("wchisp 위치 지정…"))
+        self.exe_btn.setToolTip(tr("wchisp는 따로 설치합니다: {RELEASES_URL}", RELEASES_URL=wchisp.RELEASES_URL))
         self.exe_btn.clicked.connect(self.browse_exe)
         row = len(self.files)
         grid.addWidget(QLabel("wchisp:"), row, 0)
@@ -137,10 +138,10 @@ class FirstInstallDialog(QDialog):
         self.show_exe()
 
         # What wchisp info found
-        self.chip_label = QLabel("칩: -")
+        self.chip_label = QLabel(tr("칩: -"))
         self.uid_label = QLabel("UID: -")
-        self.btver_label = QLabel("ROM 부트로더: -")
-        self.protect_label = QLabel("읽기 보호: -")
+        self.btver_label = QLabel(tr("ROM 부트로더: -"))
+        self.protect_label = QLabel(tr("읽기 보호: -"))
         self.uid_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         info_box = QGridLayout()
         info_box.addWidget(self.chip_label, 0, 0)
@@ -151,7 +152,7 @@ class FirstInstallDialog(QDialog):
         self.warning = QLabel()
         self.warning.setWordWrap(True)
         self.warning.setStyleSheet(f"color: {RED}; font-weight: bold;")
-        self.consent = QCheckBox("공장 펌웨어가 되돌릴 수 없게 지워질 수 있다는 것을 이해했고, 그래도 설치합니다")
+        self.consent = QCheckBox(tr("공장 펌웨어가 되돌릴 수 없게 지워질 수 있다는 것을 이해했고, 그래도 설치합니다"))
         self.consent.toggled.connect(self._refresh)
 
         self.time_label = QLabel()
@@ -166,7 +167,7 @@ class FirstInstallDialog(QDialog):
 
         self.action_btn = QPushButton()
         self.action_btn.clicked.connect(self.next_step)
-        self.close_btn = QPushButton("닫기")
+        self.close_btn = QPushButton(tr("닫기"))
         self.close_btn.clicked.connect(self.cancel_or_close)
         buttons = QHBoxLayout()
         buttons.addStretch(1)
@@ -194,52 +195,46 @@ class FirstInstallDialog(QDialog):
 
     # ------------------------------------------------------------ texts
     def warning_text(self) -> str:
-        text = ("⚠ 공장 펌웨어는 되돌릴 수 없게 지워집니다. 읽기 보호된 칩(공장 펌웨어)은 보호를 풀면서 "
-                "칩 전체(공장 펌웨어와 설정)가 지워지고, 공장 펌웨어는 어디서도 다시 받을 수 없습니다. "
-                "기준으로 둘 키보드에는 하지 마세요.")
+        text = (tr("⚠ 공장 펌웨어는 되돌릴 수 없게 지워집니다. 읽기 보호된 칩(공장 펌웨어)은 보호를 풀면서 칩 전체(공장 펌웨어와 설정)가 지워지고, "
+                   "공장 펌웨어는 어디서도 다시 받을 수 없습니다. 기준으로 둘 키보드에는 하지 마세요."))
         if self.info is not None and self.info.protected is False:
-            text += (" 이 칩은 읽기 보호가 없습니다(이미 우리 펌웨어): "
-                     + ("전체 이미지 영역만 다시 쓰고 설정(데이터 영역)은 남습니다." if self.ch573 else
-                        "부트로더 영역(8 KB)만 지우고 설정은 남습니다."))
+            text += (tr(" 이 칩은 읽기 보호가 없습니다(이미 우리 펌웨어): ")
+                     + (tr("전체 이미지 영역만 다시 쓰고 설정(데이터 영역)은 남습니다.") if self.ch573 else
+                        tr("부트로더 영역(8 KB)만 지우고 설정은 남습니다.")))
         elif self.info is not None and self.info.protected:
-            text += " 이 칩은 읽기 보호되어 있습니다: 칩 전체가 지워집니다."
+            text += tr(" 이 칩은 읽기 보호되어 있습니다: 칩 전체가 지워집니다.")
         return text
 
     def prepare_text(self) -> str:
         if self.ch573:
-            return ("1. 아래 경고를 읽고 동의하세요.\n"
-                    f"2. {self.spec.power_switch}을 끄고 USB를 꽂은 채, PB22를 GND에 대고 "
-                    f"{self.spec.power_switch}을 켜세요 (ROM 부트로더 4348:55E0).\n"
-                    f"3. 바로 [설치 시작]을 누르세요. ROM 부트로더는 통신이 없으면 "
-                    f"{wchisp.ROM_MIN_S}~{wchisp.ROM_TIMEOUT_S}초 뒤 빠져나갑니다.\n"
-                    "블루투스 페어링과 설정(데이터 영역)은 남습니다.")
-        return ("1. 키보드를 뽑고 BOOT 브리지(BOOT1 아래 패드 2개)를 이으세요.\n"
-                "2. 브리지를 이은 채 USB를 꽂으세요.\n"
-                "3. [칩 확인]을 누르면 wchisp가 칩·UID·읽기 보호를 읽습니다 (아직 아무것도 쓰지 않음).")
+            return (tr("1. 아래 경고를 읽고 동의하세요.\n2. {power_switch}을 끄고 USB를 꽂은 채, PB22를 GND에 대고 {power_switch}을 "
+                       "켜세요 (ROM 부트로더 4348:55E0).\n3. 바로 [설치 시작]을 누르세요. ROM 부트로더는 통신이 없으면 {ROM_MIN_S}~{ROM_TIMEOUT_S}초 "
+                       "뒤 빠져나갑니다.\n블루투스 페어링과 설정(데이터 영역)은 남습니다.", power_switch=self.spec.power_switch, ROM_MIN_S=wchisp.ROM_MIN_S, ROM_TIMEOUT_S=wchisp.ROM_TIMEOUT_S))
+        return (tr("1. 키보드를 뽑고 BOOT 브리지(BOOT1 아래 패드 2개)를 이으세요.\n2. 브리지를 이은 채 USB를 꽂으세요.\n3. [칩 "
+                   "확인]을 누르면 wchisp가 칩·UID·읽기 보호를 읽습니다 (아직 아무것도 쓰지 않음)."))
 
     def app_text(self) -> str:
-        return (f"부트로더를 썼습니다. 이제 BOOT 브리지를 떼고 키보드를 뽑았다가 "
-                f"{self.spec.enter_boot('세요')} (앱이 아직 없으면 부트로더가 스스로 켜져 있습니다). "
-                f"{self.spec.boot_led}. 그다음 [앱 장입]을 누르세요.")
+        return (tr("부트로더를 썼습니다. 이제 BOOT 브리지를 떼고 키보드를 뽑았다가 {enter_boot} (앱이 아직 없으면 부트로더가 스스로 "
+                   "켜져 있습니다). {boot_led_text}. 그다음 [앱 장입]을 누르세요.", enter_boot=self.spec.enter_boot("세요"), boot_led_text=self.spec.boot_led_text))
 
     # ------------------------------------------------------------ state
     def _set_stage(self, stage: str) -> None:
         self.stage = stage
         title = {
-            PREPARE: "1단계: 기판 준비",
-            CHECKING: "칩 확인 중 (wchisp info)",
-            CONSENT: "2단계: 확인과 동의",
-            WRITING_ROM: "쓰는 중 (wchisp flash)",
-            APP: "3단계: 앱 장입",
-            WRITING_APP: "앱 쓰는 중 (자체 부트로더)",
-            DONE: "완료",
-            FAILED: "실패",
+            PREPARE: tr("1단계: 기판 준비"),
+            CHECKING: tr("칩 확인 중 (wchisp info)"),
+            CONSENT: tr("2단계: 확인과 동의"),
+            WRITING_ROM: tr("쓰는 중 (wchisp flash)"),
+            APP: tr("3단계: 앱 장입"),
+            WRITING_APP: tr("앱 쓰는 중 (자체 부트로더)"),
+            DONE: tr("완료"),
+            FAILED: tr("실패"),
         }[stage]
         self.step_label.setText(title)
         if stage == PREPARE:
             self.steps.setText(self.prepare_text())
         elif stage == CONSENT:
-            self.steps.setText("위 칩 정보가 맞는지 확인하세요. 경고를 읽고 동의하면 [부트로더 쓰기]를 누르세요.")
+            self.steps.setText(tr("위 칩 정보가 맞는지 확인하세요. 경고를 읽고 동의하면 [부트로더 쓰기]를 누르세요."))
         elif stage == APP:
             self.steps.setText(self.app_text())
         self.warning.setText(self.warning_text())
@@ -257,27 +252,27 @@ class FirstInstallDialog(QDialog):
         for btn in self.browse_btns:
             btn.setEnabled(not busy and stage != DONE)
         if stage in (PREPARE, FAILED):
-            self.action_btn.setText("설치 시작" if self.ch573 else ("칩 확인" if stage == PREPARE else "다시 확인"))
+            self.action_btn.setText(tr("설치 시작") if self.ch573 else (tr("칩 확인") if stage == PREPARE else tr("다시 확인")))
             ok = not problem and (self.consent.isChecked() or not self.ch573)
         elif stage == CONSENT:
-            self.action_btn.setText("부트로더 쓰기")
+            self.action_btn.setText(tr("부트로더 쓰기"))
             ok = not problem and self.consent.isChecked()
         elif stage == APP:
-            self.action_btn.setText("앱 장입")
+            self.action_btn.setText(tr("앱 장입"))
             ok = not problem
         else:
-            self.action_btn.setText({DONE: "완료"}.get(stage, "기다리는 중…"))
+            self.action_btn.setText({DONE: tr("완료")}.get(stage, tr("기다리는 중…")))
             ok = False
         self.action_btn.setVisible(stage != DONE)
         self.action_btn.setEnabled(ok)
         if stage in WRITING:
-            self.close_btn.setText("취소")
+            self.close_btn.setText(tr("취소"))
             self.close_btn.setEnabled(False)
-            self.close_btn.setToolTip(WRITE_CANCEL_TEXT)
+            self.close_btn.setToolTip(tr(WRITE_CANCEL_TEXT))
         else:
             self.close_btn.setEnabled(True)
             self.close_btn.setToolTip("")
-            self.close_btn.setText("취소" if stage == CHECKING else "닫기")
+            self.close_btn.setText(tr("취소") if stage == CHECKING else tr("닫기"))
 
     def file_problem(self) -> str:
         rom = wchisp.rom_file_problem(self.spec, self.files["rom"])
@@ -285,16 +280,16 @@ class FirstInstallDialog(QDialog):
             return rom
         app = self.files.get("app")
         if app is not None and not app.is_file():
-            return f"앱 파일이 없습니다: {app}"
+            return tr("앱 파일이 없습니다: {app}", app=app)
         if app is not None:
             why = hidboot.board_mismatch(app.read_bytes(), self.spec.name)
             if why:
-                return f"앱 파일: {why}"
+                return tr("앱 파일: {why}", why=why)
         return ""
 
     def choose_file(self, key: str) -> str:
-        path, _ = QFileDialog.getOpenFileName(self, "파일 선택", str(self.files[key].parent),
-                                              "펌웨어 (*.bin);;모든 파일 (*)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("파일 선택"), str(self.files[key].parent),
+                                              tr("펌웨어 (*.bin);;모든 파일 (*)"))
         return path
 
     def browse(self, key: str) -> None:
@@ -318,7 +313,7 @@ class FirstInstallDialog(QDialog):
             exe = self._find_exe()
         except wchisp.WchispError as e:
             self.exe_edit.setText("")
-            self.exe_edit.setPlaceholderText("없음")
+            self.exe_edit.setPlaceholderText(tr("없음"))
             self.exe_edit.setToolTip(str(e))
             return None
         self.exe_edit.setText(str(exe))
@@ -327,8 +322,8 @@ class FirstInstallDialog(QDialog):
 
     def choose_exe(self) -> str:
         start = self.saved_exe() or str(Path.home())
-        path, _ = QFileDialog.getOpenFileName(self, "wchisp 위치 지정", start,
-                                              "wchisp (wchisp*.exe wchisp);;모든 파일 (*)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("wchisp 위치 지정"), start,
+                                              tr("wchisp (wchisp*.exe wchisp);;모든 파일 (*)"))
         return path
 
     def browse_exe(self) -> None:
@@ -346,7 +341,7 @@ class FirstInstallDialog(QDialog):
         self.settings.setValue(wchisp.SETTINGS_KEY, str(Path(path)))
         self.settings.sync()
         self.result_label.setText("")
-        self._append(f"wchisp 위치: {path}")
+        self._append(tr("wchisp 위치: {path}", path=path))
         self.show_exe()
         return True
 
@@ -404,8 +399,7 @@ class FirstInstallDialog(QDialog):
             self.timer.stop()
             return
         left = max(0, int(self.deadline - self._clock() + 0.999))
-        self.time_label.setText(f"ROM 부트로더가 빠져나가기까지 남은 시간: 약 {left}초 (빠르면 "
-                                f"{max(0, left - (wchisp.ROM_TIMEOUT_S - wchisp.ROM_MIN_S))}초)")
+        self.time_label.setText(tr("ROM 부트로더가 빠져나가기까지 남은 시간: 약 {left}초 (빠르면 {max}초)", left=left, max=max(0, left - (wchisp.ROM_TIMEOUT_S - wchisp.ROM_MIN_S))))
 
     def _info_done(self, code: int) -> None:
         if self.stage != CHECKING:       # cancelled
@@ -413,28 +407,27 @@ class FirstInstallDialog(QDialog):
         if code != 0:
             why = wchisp.classify_failure(self.output)
             if why == wchisp.FAIL_DRIVER:
-                self._fail(wchisp.DRIVER_HELP)
+                self._fail(tr(wchisp.DRIVER_HELP))
             elif self.ch573:
-                self._fail("ROM 부트로더를 찾지 못했습니다 (시간 초과, 또는 PB22를 GND에 대지 않았거나 WinUSB 드라이버 없음). "
-                           f"{self.spec.power_switch}을 끄고 1단계 2번부터 다시 하세요")
+                self._fail(tr("ROM 부트로더를 찾지 못했습니다 (시간 초과, 또는 PB22를 GND에 대지 않았거나 WinUSB 드라이버 없음). {power_switch}을 "
+                              "끄고 1단계 2번부터 다시 하세요", power_switch=self.spec.power_switch))
             else:
-                self._fail("ROM 부트로더를 찾지 못했습니다 (BOOT 브리지가 이어졌는지, 다시 꽂았는지, "
-                           "WinUSB 드라이버가 있는지 확인하세요)")
+                self._fail(tr("ROM 부트로더를 찾지 못했습니다 (BOOT 브리지가 이어졌는지, 다시 꽂았는지, WinUSB 드라이버가 있는지 확인하세요)"))
             return
         info = wchisp.parse_info(self.output)
         if info is None:
-            self._fail("wchisp 출력에서 칩 정보를 읽지 못했습니다. 아무것도 쓰지 않았습니다")
+            self._fail(tr("wchisp 출력에서 칩 정보를 읽지 못했습니다. 아무것도 쓰지 않았습니다"))
             return
         self.info = info
-        self.chip_label.setText(f"칩: {info.chip}" + (f" [{info.chip_code}]" if info.chip_code else ""))
-        self.uid_label.setText(f"UID: {info.uid or '알 수 없음'}")
-        self.btver_label.setText(f"ROM 부트로더: {info.btver or '알 수 없음'}")
-        self.protect_label.setText("읽기 보호: " + {True: "있음 (공장 펌웨어, 칩 전체가 지워짐)",
-                                                 False: "없음", None: "알 수 없음"}[info.protected])
+        self.chip_label.setText(tr("칩: {chip}", chip=info.chip) + (f" [{info.chip_code}]" if info.chip_code else ""))
+        self.uid_label.setText(f"UID: {info.uid or tr('알 수 없음')}")
+        self.btver_label.setText(tr("ROM 부트로더: {btver}", btver=info.btver or tr("알 수 없음")))
+        self.protect_label.setText(tr("읽기 보호: ") + {True: tr("있음 (공장 펌웨어, 칩 전체가 지워짐)"),
+                                                 False: tr("없음"), None: tr("알 수 없음")}[info.protected])
         self.protect_label.setStyleSheet(f"color: {RED};" if info.protected else "")
         problem = wchisp.chip_problem(info, self.spec)
         if problem:
-            self._fail(problem + ". 아무것도 쓰지 않았습니다")
+            self._fail(problem + tr(". 아무것도 쓰지 않았습니다"))
             return
         if self.ch573:
             self.write_rom()            # consent came first: the ROM bootloader does not wait
@@ -446,7 +439,7 @@ class FirstInstallDialog(QDialog):
         if exe is None:
             return
         self.timer.stop()
-        self.time_label.setText("쓰는 중에는 ROM 부트로더가 빠져나가지 않습니다" if self.ch573 else "")
+        self.time_label.setText(tr("쓰는 중에는 ROM 부트로더가 빠져나가지 않습니다") if self.ch573 else "")
         self.output = ""
         image = self.files["rom"]
         self._append(f"> wchisp flash {image.name}")
@@ -455,20 +448,19 @@ class FirstInstallDialog(QDialog):
 
     def _rom_done(self, code: int) -> None:
         if code != 0:
-            self._fail(f"wchisp가 실패했습니다 (종료 코드 {code}). 칩이 비었을 수 있습니다: "
-                       "1단계부터 다시 하세요")
+            self._fail(tr("wchisp가 실패했습니다 (종료 코드 {code}). 칩이 비었을 수 있습니다: 1단계부터 다시 하세요", code=code))
             return
-        self._append("wchisp 종료 코드 0")
+        self._append(tr("wchisp 종료 코드 0"))
         if self.ch573:
-            self._finish(f"설치했습니다. {self.spec.power_switch}을 껐다 켜면 새 펌웨어로 시작합니다. "
-                         f"이후 업데이트는 {self.spec.enter_boot('고')} 업데이트 창에서 하세요")
+            self._finish(tr("설치했습니다. {power_switch}을 껐다 켜면 새 펌웨어로 시작합니다. 이후 업데이트는 {enter_boot} 업데이트 창에서 "
+                            "하세요", power_switch=self.spec.power_switch, enter_boot=self.spec.enter_boot("고")))
         else:
             self._set_stage(APP)
 
     def write_app(self) -> bool:
         found = self._hid_scan_fn()
         if not found:
-            self.result_label.setText(f"✖ 자체 부트로더가 보이지 않습니다. {self.app_text()}")
+            self.result_label.setText(tr("✖ 자체 부트로더가 보이지 않습니다. {app_text}", app_text=self.app_text()))
             self.result_label.setStyleSheet(f"color: {RED};")
             return False
         image = self.files["app"].read_bytes()
@@ -483,14 +475,13 @@ class FirstInstallDialog(QDialog):
             self._hid_flash_fn(image, progress)
         except (hidboot.BootError, hidboot.TransportError, OSError) as e:
             self._append(f"✖ {e}")
-            self.result_label.setText(f"✖ 앱 장입 실패: {e}. 부트로더는 들어가 있습니다: "
-                                      f"{self.spec.enter_boot('고')} [앱 장입]을 다시 누르세요")
+            self.result_label.setText(tr("✖ 앱 장입 실패: {e}. 부트로더는 들어가 있습니다: {enter_boot} [앱 장입]을 다시 누르세요", e=e, enter_boot=self.spec.enter_boot("고")))
             self.result_label.setStyleSheet(f"color: {RED}; font-weight: bold;")
             self._set_stage(APP)
             return False
         self.bar.setValue(100)
-        self._finish(f"설치했습니다 (앱 {len(image)}바이트). 키보드가 새 펌웨어로 시작합니다. "
-                     f"이후 업데이트는 {self.spec.enter_boot('고')} 업데이트 창에서 하세요 (브리지 없이)")
+        self._finish(tr("설치했습니다 (앱 {len}바이트). 키보드가 새 펌웨어로 시작합니다. 이후 업데이트는 {enter_boot} 업데이트 창에서 하세요 "
+                        "(브리지 없이)", len=len(image), enter_boot=self.spec.enter_boot("고")))
         return True
 
     def _finish(self, message: str) -> None:
@@ -508,14 +499,14 @@ class FirstInstallDialog(QDialog):
 
     def cancel_or_close(self) -> None:
         if self.writing:
-            self.result_label.setText(WRITE_CANCEL_TEXT)
+            self.result_label.setText(tr(WRITE_CANCEL_TEXT))
             return
         if self.stage == CHECKING:
             self.stage = PREPARE          # _info_done ignores the killed process
             self.runner.kill()
             self.timer.stop()
             self.time_label.setText("")
-            self._append("사용자가 취소했습니다 (아무것도 쓰지 않음)")
+            self._append(tr("사용자가 취소했습니다 (아무것도 쓰지 않음)"))
             self._set_stage(PREPARE)
             return
         self.accept() if self.succeeded else self.reject()
