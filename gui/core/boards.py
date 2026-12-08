@@ -157,9 +157,11 @@ BOARDS = (
               Board(keys=6, knobs=1, rows=2, name="MK6K1NL", chip_id=0x52,
                     features=BOARD_FEATURE_RGB_LED | BOARD_FEATURE_LOCK | BOARD_FEATURE_AUTO_LOCK),
               boot_config=BOOT_P15, boot_key="D",
-              factory_boot=N_("제조사 펌웨어가 있으면 키 E를 누른 채 꽂으세요. 키로 들어가지 않으면(장입 실패 뒤 등) "
-                           "칩 12번(D+)과 16번(3V3) 핀 사이에 1.5~2kΩ 저항을 댄 채 꽂으세요 "
-                           "(docs/TROUBLESHOOTING.md 2-1, 2-3)"),
+              # SW2: two pads under the chip on the back; bridged at power-up = bootloader
+              # (user 2026-12-08: how a new keyboard is flashed first)
+              factory_boot=N_("제조사 펌웨어(새 제품)는 기판 뒷면 CH552 칩 아래 SW2 두 패드를 이은 채 꽂으세요. "
+                              "안 되면 키 E를 누른 채, 또는 칩 12번(D+)과 16번(3V3) 사이에 1.5~2kΩ 저항을 댄 채 꽂으세요 "
+                              "(docs/board/BOARD_MK6K1NL.md 5절, docs/TROUBLESHOOTING.md 2-1)"),
               aliases=("MK6K1N",)),   # firmware built before the rename (2026-11-17)
     # CH32V203C8U6, 9 keys, no knob (docs/board/BOARD_SAYO_3X3_RGB.md). Our own HID bootloader
     # (docs/BOOTLOADER_CH32V203.md): key 7 at power-up, or BOOT from the app. It goes

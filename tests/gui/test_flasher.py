@@ -285,7 +285,7 @@ def test_dialog_unidentified_keyboard_picks_board(qapp, tmp_path, monkeypatch):
     names = [b.name for b in boards.BOARDS]
     dlg.board_combo.setCurrentIndex(names.index("SAYO_3X3"))   # another board, then back
     dlg.board_combo.setCurrentIndex(names.index("MK6K1NL"))
-    assert dlg.spec.name == "MK6K1NL" and "키 E" in dlg.hint.text() and "저항" in dlg.hint.text()
+    assert dlg.spec.name == "MK6K1NL" and "SW2" in dlg.hint.text() and "키 E" in dlg.hint.text() and "저항" in dlg.hint.text()
     assert dlg.path_edit.text().endswith("macro_keyboard-MK6K1NL.hex") and dlg.hex_warning == ""
     dlg.answer = False
     assert not dlg.start() and "MK6K1NL" in dlg.asked[0]       # asks once, then flashes on yes

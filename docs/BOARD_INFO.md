@@ -183,7 +183,7 @@ class Board:
 <!-- gen:boards -->
 | 보드 | 칩 | 키 / 노브 / 줄 | LED | 업데이트 진입 | 처음 설치 | 펌웨어 파일 |
 |---|---|---|---|---|---|---|
-| MK6K1NL | CH552 | 6 / 1 / 2 | 키마다 WS2812 6개 | 키 D | 제조사 펌웨어가 있으면 키 E를 누른 채 꽂으세요. 키로 들어가지 않으면(장입 실패 뒤 등) 칩 12번(D+)과 16번(3V3) 핀 사이에 1.5~2kΩ 저항을 댄 채 꽂으세요 (docs/TROUBLESHOOTING.md 2-1, 2-3) | `firmware/macro_keyboard/build/macro_keyboard-MK6K1NL.hex` |
+| MK6K1NL | CH552 | 6 / 1 / 2 | 키마다 WS2812 6개 | 키 D | 제조사 펌웨어(새 제품)는 기판 뒷면 CH552 칩 아래 SW2 두 패드를 이은 채 꽂으세요. 안 되면 키 E를 누른 채, 또는 칩 12번(D+)과 16번(3V3) 사이에 1.5~2kΩ 저항을 댄 채 꽂으세요 (docs/board/BOARD_MK6K1NL.md 5절, docs/TROUBLESHOOTING.md 2-1) | `firmware/macro_keyboard/build/macro_keyboard-MK6K1NL.hex` |
 | SAYO_3X3 | CH32V203 | 9 / 0 / 3 | 키마다 RGB LED 9개 (PWM) | 키 7 | GUI [처음 설치…] 또는 `tools\flash.ps1 -Board sayo_3x3 -Full` | `firmware/macro_keyboard/build/ch32v203/macro_keyboard-SAYO_3X3.bin` |
 | SAYO_2X4 | CH32V203 | 8 / 0 / 2 | 키마다 RGB LED 8개 (PWM) | 키 5 | GUI [처음 설치…] 또는 `tools\flash.ps1 -Board sayo_2x4 -Full` | `firmware/macro_keyboard/build/ch32v203/macro_keyboard-SAYO_2X4.bin` |
 | SAYO_2X6 | CH32V203 | 12 / 0 / 2 | 키마다 RGB LED 12개 (PWM) | 키 7 | GUI [처음 설치…] 또는 `tools\flash.ps1 -Board sayo_2x6 -Full` | `firmware/macro_keyboard/build/ch32v203/macro_keyboard-SAYO_2X6.bin` |
